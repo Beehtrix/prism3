@@ -90,9 +90,9 @@ export type AgentArgs = {
   readback: Record<string, never>;
   /** #2265: the in-place update. `confirm: false` (or absent) checks and writes nothing, and its result carries a
    *  `previewHash`; `confirm: true` applies the update that check described, and must echo that `previewHash`
-   *  (PR 2). The plugin reads the file again and refuses when it no longer hashes the same. No `def` means every
-   *  def that projects a set. */
-  'update-components': { def?: string; confirm: false } | { def?: string; confirm: true; previewHash: string; choices?: UpdateChoiceArgs };
+   *  (PR 2). The plugin reads the file again and refuses when it no longer hashes the same. With no `def` it is an
+   *  alias of `update-file`: the same args, check, result data (`updateFile`) and verdict. */
+  'update-components': { def?: string; confirm: false; choices?: UpdateChoiceArgs } | { def?: string; confirm: true; previewHash: string; choices?: UpdateChoiceArgs };
   /** #4994: the Updates drawer's Update file for the sets in the Queue's Components · out of date group, planned by the
    *  panel's own rules: the sets that group lists (plus the Usage panels group), checked as the drawer checks them,
    *  against the file's stored brand. `confirm: false` (or
@@ -437,7 +437,8 @@ export const parseCommand = (raw: unknown): ParsedCommand => {
     }
     case 'update-components':
       if (args.def !== undefined && (typeof args.def !== 'string' || !args.def)) {
-        return fail('bad-args', 'update-components takes args.def: a component def id, or no def for every set');
+        // With no def the command is `update-file`, which checks the sets the Queue lists as out of date.
+        return fail('bad-args', 'update-components takes args.def: a component def id. With no def it is update-file, which checks the sets listed as out of date');
       }
       if (args.confirm !== undefined && typeof args.confirm !== 'boolean') {
         return fail('bad-args', 'update-components takes args.confirm: false (or none) to check, true to apply');
@@ -450,7 +451,13 @@ export const parseCommand = (raw: unknown): ParsedCommand => {
         if (typeof choices === 'string') return fail('bad-args', choices);
         return { ok: true, command: { ...base, cmd: 'update-components', args: { ...(args.def === undefined ? {} : { def: args.def as string }), confirm: true, previewHash: args.previewHash, ...(choices ? { choices } : {}) } } };
       }
-      return { ok: true, command: { ...base, cmd: 'update-components', args: args.def === undefined ? { confirm: false } : { def: args.def, confirm: false } } };
+      if (args.def === undefined) {
+        // #5309: with no def, the alias of `update-file`, whose check takes `choices` (a Kept edits set's own joins it).
+        const choices = parseChoices(args.choices);
+        if (typeof choices === 'string') return fail('bad-args', choices);
+        return { ok: true, command: { ...base, cmd: 'update-components', args: { confirm: false, ...(choices ? { choices } : {}) } } };
+      }
+      return { ok: true, command: { ...base, cmd: 'update-components', args: { def: args.def as string, confirm: false } } };
     case 'update-file': {
       if (args.confirm !== undefined && typeof args.confirm !== 'boolean') {
         return fail('bad-args', 'update-file takes args.confirm: false (or none) to check, true to apply');
