@@ -503,14 +503,15 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { launchWithoutWebFonts } from './test-web-fonts-stub.mjs';
 import { firstLineAndWhy, hookGuard, WHY } from './test-hooks.mjs';
-import { BOUND_MS, boundEvaluates, decodeSyscall, DISARM, fingerprintOf, FINGERPRINTS, INPUT_METHODS, INPUT_MS, kernelReading, mainWaitOf, makeBounded, nativeReading, rendererPids, rendersFrame, stallMessage, stallWhere, UNWATCHED, watchStalls } from './test-bounded.mjs';
+import { BOUND_MS, boundEvaluates, browserSwitches, decodeSyscall, DISARM, fingerprintOf, FINGERPRINTS, INPUT_METHODS, INPUT_MS, kernelReading, mainWaitOf, makeBounded, nativeReading, rendererPids, rendersFrame, stallMessage, stallWhere, UNWATCHED, watchStalls } from './test-bounded.mjs';
 import { P, loadModes, resolve as resolveToken } from './chrome/tokens.mjs';
 import { assertBundleFresh, PLUGIN_UI_SOURCE_ROOTS, STUDIO_SOURCE_ROOTS } from './test-bundle-freshness.mjs';
 import { SHARDS } from './chrome-shards.mjs';
@@ -551,6 +552,26 @@ if (SHARD && !Object.hasOwn(SHARDS, SHARD)) {
 const PICKED = MODE === 'run' ? (process.env.CHROME_SECTIONS ?? '').split(',').map((s) => s.trim()).filter(Boolean) : [];
 if (SHARD && PICKED.length) {
   console.error('✗ CHROME_SHARD and CHROME_SECTIONS both set: name a shard or a list of sections, not both.');
+  process.exit(1);
+}
+// #4465 ARM SPLIT, TEMPORARY: delete with `.github/scripts/stall-stress.mjs` (owner, option A, 2026-12-12). The stall
+// stress lanes run in two arms, to test whether a lost commit-completion signal in Chromium's non-blocking commit is
+// what stalls `easedScrollTo`'s per-frame `Element.scrollTo`: `control`, the browser exactly as every other run starts
+// it, and `no-nbc`, the same browser with NonBlockingCommit added to Playwright's own `--disable-features` list.
+// The one channel is `STALL_STRESS_ARM`, which only the stress workflow sets, and only with `CHROME_SECTIONS`: with a
+// shard or the whole suite it stops the run. After launch, `launchArm`'s check reads the browser's real command line
+// and stops the run by name unless NonBlockingCommit is disabled exactly in the `no-nbc` arm, and Playwright's own
+// list was kept (one `--disable-features` switch: Chromium keeps only the last). Mutations this fails by name:
+// `no-nbc`'s feature dropped below → `#4465 stall arm no-nbc: … NonBlockingCommit is not disabled`; the flag passed
+// on the normal path → `#4465 stall arm none (the normal path): … NonBlockingCommit is disabled`.
+const STALL_ARMS = { control: [], 'no-nbc': ['NonBlockingCommit'] };
+const STALL_ARM = MODE === 'run' ? (process.env.STALL_STRESS_ARM ?? '') : '';
+if (STALL_ARM && !Object.hasOwn(STALL_ARMS, STALL_ARM)) {
+  console.error(`✗ #4465 STALL_STRESS_ARM=${STALL_ARM} names no arm (it has ${Object.keys(STALL_ARMS).join(', ')}).`);
+  process.exit(1);
+}
+if (STALL_ARM && !PICKED.length) {
+  console.error('✗ #4465 STALL_STRESS_ARM is set without CHROME_SECTIONS: the arms are for the stall stress run only, never a shard or the whole suite.');
   process.exit(1);
 }
 /** The sections this run is limited to: the shard's, the picked ones, or null for the whole suite. */
@@ -1226,7 +1247,44 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 // #3138: Google Fonts answers every request with nothing here (`test-web-fonts-stub.mjs`), so a run never reaches it;
 // §3138 serves its own fixture by `page.route`.
-const browser = MODE === 'run' ? await launchWithoutWebFonts(chromium) : null;
+/** #4465: the browser for this run's arm (none outside the stall stress run), then the check that it is what it says. An
+ *  arm that disables features first reads Playwright's own `--disable-features` list from a probe browser's command
+ *  line, then replaces it with that list plus the arm's, so nothing else about the browser changes. */
+const launchArm = async () => {
+  const extra = STALL_ARMS[STALL_ARM] ?? [];
+  const label = `#4465 stall arm ${STALL_ARM || 'none (the normal path)'}`;
+  const features = (sw) => sw.slice('--disable-features='.length).split(',').filter(Boolean);
+  let own = null;
+  let opts;
+  if (STALL_ARM) {
+    // Both arms read Playwright's own list from a probe launched the normal way: it is what the arm is compared against.
+    const probe = await chromium.launch();
+    const read = browserSwitches('--disable-features=');
+    await probe.close();
+    if (read?.length !== 1) { console.error(`✗ ${label}: Playwright's own --disable-features list could not be read from the probe browser (${read === null ? 'no /proc here' : `${read.length} switches`})`); process.exit(1); }
+    own = features(read[0]);
+    if (extra.length) opts = { ignoreDefaultArgs: [read[0]], args: [`${read[0]},${extra.join(',')}`] };
+  }
+  const launched = await launchWithoutWebFonts(chromium, opts);
+  const switches = browserSwitches('--disable-features=');
+  if (switches === null) {
+    if (STALL_ARM) { console.error(`✗ ${label}: the arm cannot be read back off Linux, so it does not run here`); process.exit(1); }
+    return launched;
+  }
+  const off = features(switches.at(-1) ?? '');
+  const nbc = off.includes('NonBlockingCommit');
+  // The arms differ only in NonBlockingCommit: the read-back set is the normal path's own set, plus that one feature in
+  // `no-nbc`. Stated here by arm name, not taken from STALL_ARMS, so an edit to the arm table alone cannot pass.
+  const want = STALL_ARM ? [...new Set([...own, ...(STALL_ARM === 'no-nbc' ? ['NonBlockingCommit'] : [])])].sort() : null;
+  const got = [...off].sort();
+  const why = nbc !== (STALL_ARM === 'no-nbc') ? `NonBlockingCommit is ${nbc ? '' : 'not '}disabled`
+    : switches.length !== 1 ? `the browser's command line carries ${switches.length} --disable-features switches, so the last replaced the others`
+    : want && want.join() !== got.join() ? `its disabled features are not the normal path's plus the arm's (unexpected: ${got.filter((f) => !want.includes(f)).join(', ') || 'none'}; missing: ${want.filter((f) => !got.includes(f)).join(', ') || 'none'}; listed twice: ${got.filter((f, i) => got.indexOf(f) !== i).join(', ') || 'none'})` : '';
+  if (why) { console.error(`✗ ${label}: the browser is not the arm's (${why}; read from its command line)`); process.exit(1); }
+  if (STALL_ARM) console.log(`${label}: the browser's command line disables ${off.length} features${nbc ? ', NonBlockingCommit among them' : ', NonBlockingCommit not among them'}, ${own.length} of them Playwright's own${nbc ? ' and nothing else but NonBlockingCommit' : ' and nothing else'}`);
+  return launched;
+};
+const browser = MODE === 'run' ? await launchArm() : null;
 /** #4342: every evaluate, `waitForFunction` and frame wait on every page this run opens is bounded (`boundEvaluates`,
  *  test-bounded.mjs), and since #4649 every `keyboard`, `mouse` and `touchscreen` call too (`INPUT_METHODS`), so a busy
  *  or frameless page fails the call by name, with its call site, the section and the last
@@ -9311,6 +9369,59 @@ for (const host of ['web', 'figma']) {
     const planted = scope({ ...FILES, 'apps/studio/test-planted-suite.mjs': `const browser = await chromium.${'lau' + 'nch'}();` }).unheld;
     ok(planted.includes('apps/studio/test-planted-suite.mjs'),
       `#4647 lint-chrome-bounds: a planted file that launches a browser and is not listed fails the scope rule by name (${planted.join(', ') || 'nothing found'})`);
+  }
+  // #4465 arm split, TEMPORARY (goes with `.github/scripts/stall-stress.mjs`): only the stress lanes can start the
+  // `no-nbc` browser. This file's launch reads its own browser back (`launchArm`); every other file's code names no
+  // NonBlockingCommit, and no workflow but stall-stress.yml sets `STALL_STRESS_ARM`. Planted: the flag in test-smoke.mjs.
+  {
+    const naming = (files) => Object.keys(files).filter((f) => f !== 'apps/studio/test-chrome.mjs' && codeOf(files[f]).some((l) => /NonBlockingCommit/.test(l))).sort();
+    const named = naming(FILES);
+    ok(named.length === 0, `#4465 stall arm: no browser code but test-chrome.mjs's arm table names NonBlockingCommit${named.length ? ` — named in: ${named.join(', ')}` : ''}`);
+    const WORKFLOWS = join(REPO, '.github/workflows');
+    const setters = readdirSync(WORKFLOWS).filter((f) => f !== 'stall-stress.yml' && /STALL_STRESS_ARM/.test(readFileSync(join(WORKFLOWS, f), 'utf8')));
+    ok(setters.length === 0, `#4465 stall arm: no workflow but stall-stress.yml sets STALL_STRESS_ARM${setters.length ? ` — set in: ${setters.join(', ')}` : ''}`);
+    const smoke = FILES['apps/studio/test-smoke.mjs'] ?? '';
+    const plantedFlag = naming({ ...FILES, 'apps/studio/test-smoke.mjs': `${smoke}\nconst b = await chromium.launch({ args: ['--disable-features=${'NonBlocking' + 'Commit'}'] });` });
+    ok(plantedFlag.includes('apps/studio/test-smoke.mjs'),
+      `#4465 stall arm: a planted NonBlockingCommit flag in test-smoke.mjs fails it by name (${plantedFlag.join(', ') || 'nothing found'})`);
+    // The tally (stall-stress.mjs) against fixture lane records: the lanes it expects are the workflow's matrix, and a lane it
+    // cannot find, a lane with no repetition or an unconfirmed arm never reads as a clean zero or as a hit.
+    const { expectedLanes, outcomeOf, tallyOf, FINGERPRINT } = await import(`file://${join(REPO, '.github/scripts/stall-stress.mjs')}`);
+    const yml = readFileSync(join(WORKFLOWS, 'stall-stress.yml'), 'utf8');
+    const lanes = expectedLanes(yml);
+    ok(lanes.length === 6 && ['control', 'no-nbc'].every((a) => lanes.filter((l) => l.arm === a).length === 3),
+      `#4465 tally: stall-stress.yml's matrix declares six lanes, three per arm (${lanes.map((l) => `${l.lane}:${l.arm}`).join(' ')})`);
+    const fx = mkdtempSync(join(realpathSync(tmpdir()), 'p3-tally-'));
+    const lay = (names, runsOf) => {
+      rmSync(fx, { recursive: true, force: true }); mkdirSync(fx, { recursive: true });
+      for (const l of lanes.filter((x) => names.includes(x.name))) {
+        mkdirSync(join(fx, l.name));
+        writeFileSync(join(fx, l.name, 'runs.json'), JSON.stringify({ arm: l.arm, sections: '20', minutes: 1, runs: runsOf(l) }));
+      }
+    };
+    const pass = { rep: 1, name: 'rep-01', ms: 60000, code: 0, confirmed: true, outcome: 'pass' };
+    const all = lanes.map((l) => l.name);
+    lay(all, () => [pass]);
+    const full = tallyOf(fx, lanes);
+    ok(full.problems.length === 0 && full.per.control.reps === 3 && full.per['no-nbc'].reps === 3, `#4465 tally: six complete lanes tally clean (${full.problems.join('; ') || 'no problems'})`);
+    lay(all.filter((n) => n !== 'runs-4-no-nbc'), () => [pass]);
+    const gone = tallyOf(fx, lanes);
+    ok(gone.problems.length === 1 && /lane 4 \(no-nbc\) uploaded no runs-4-no-nbc/.test(gone.problems[0]) && gone.per['no-nbc'].none === 1,
+      `#4465 tally: a lane that uploaded nothing is named and fails the tally, not dropped (${gone.problems.join('; ') || 'no problem raised'})`);
+    lay([], () => []);
+    ok(tallyOf(fx, lanes).problems.length === 6, '#4465 tally: with no artifact at all, every lane is named missing');
+    lay(all, (l) => (l.lane === 2 ? [] : [pass]));
+    ok(tallyOf(fx, lanes).problems.some((p) => /lane 2 \(no-nbc\) ran no repetition/.test(p)), '#4465 tally: a lane whose record holds no repetition is named');
+    const confirmedHit = outcomeOf({ confirmed: true, code: 1, text: `✗ section 20: ${FINGERPRINT}` });
+    ok(confirmedHit === 'hit' && outcomeOf({ confirmed: true, code: 1, text: '✗ section 20: some other failure' }) === 'other-fail' && outcomeOf({ confirmed: false, code: 1, text: `✗ ${FINGERPRINT}` }) === 'arm-unconfirmed',
+      '#4465 tally: a fingerprinted failure is a hit, any other nonzero exit is other-fail, and an unconfirmed arm is neither');
+    lay(all, (l) => (l.lane === 2 ? [{ ...pass, code: 1, confirmed: false, outcome: 'arm-unconfirmed' }, { ...pass, rep: 2, code: 1, outcome: 'other-fail' }] : l.lane === 1 ? [{ ...pass, code: 1, outcome: 'hit' }] : [pass]));
+    const mixed = tallyOf(fx, lanes);
+    ok(mixed.per['no-nbc'].hits === 0 && mixed.per['no-nbc'].unconfirmed === 1 && mixed.per['no-nbc'].other === 1 && mixed.per.control.hits === 1,
+      `#4465 tally: an unconfirmed repetition is in neither arm's hits, and a non-fingerprinted exit has its own column (${JSON.stringify(mixed.per['no-nbc'])})`);
+    ok(tallyOf(fx, expectedLanes(yml.replace(/^.*lane: 6, arm: no-nbc.*\n/m, ''))).problems.some((p) => /same number of lanes/.test(p)),
+      '#4465 tally: a matrix that gives the arms unequal lanes fails it');
+    rmSync(fx, { recursive: true, force: true });
   }
 }
 // Edits (Q22, Q62 option A): Light writes the brand value; previewing Dark, the same select writes
