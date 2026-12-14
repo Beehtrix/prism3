@@ -44,6 +44,12 @@ owner. In the Prism3 template that is display and title, so the smoke test's pin
 offers, and its oracle reads the per-mode italic too. Studio's mode-field classification (`test-shell-imports.ts`)
 counts `italicDefault` as a Type field.
 
+**Studio's Italic styles chips.** The engine refuses Upright + italic on a type a mode sets italic, so on the Prism3
+template a click on Display's Upright + italic saved nothing. The chip is now disabled there, with its reason, a second
+DRAFT (#5204) line. The #2192 walk takes label and eyebrow for the transitions it took on display and title, and a new
+arm checks the refusal (dropping it fails `#2192 … #5204 Upright + italic is refused on display and title`). The
+chrome oracle of the template's levers (`BRAND_B_LEVERS`) carries the italic headings.
+
 **The overlay-completeness gate bakes tracking.** These are the first type styles a mode carries into an overlay. The
 overlay writes tracking in px (#4128), and the canonical entry keeps the `letter-spacing-role` alias, so the gate
 failed 24 leaves that were right. `lint-overlay-completeness.ts` now resolves the multiplier and the font size itself,

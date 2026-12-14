@@ -198,6 +198,9 @@ export const S63 = {
   italicsLabel: 'Italic styles',
   italicsTip: 'Upright ships no italic; Upright + italic adds one per weight; Italic only is italic.',
   italicPinned: 'This text type pins a font style. Clear the pin first: Italic only sets the style from the weight.',
+  /** #5204: a text type another mode sets italic (`modeLevers.<mode>.italicDefault`) has no upright weight there to pair
+   *  an italic with, and the engine refuses Upright + italic on it. DRAFT (#5204): OWNER DECISION, copy. */
+  italicInMode: 'Another mode sets this text type italic, so it has no upright weight there to pair an italic with.',
   pinLabel: 'Pin a font style',
   pinTip: 'Set one weight’s font style as Figma names it, such as Light Condensed.',
   pinField: (g: string, role: string): string => `Font style for ${g}, ${role}`,
@@ -1091,7 +1094,8 @@ export const mountTypeLevers = (host: HTMLElement, cleanups: (() => void)[], len
   };
   /** Italic styles, three single-select chips (owner decision Q6; chips, not a segmented control, #2192): Upright,
    *  Upright + italic, Italic only. A text type that pins a font style cannot be Italic only (the engine refuses it):
-   *  that chip is disabled with the reason. Brand-wide. */
+   *  that chip is disabled with the reason. A text type another mode sets italic cannot be Upright + italic (#5204, the
+   *  engine refuses it too): that chip is disabled with its reason. Brand-wide. */
   const italicRow = (g: string): HTMLElement => {
     const ty = theme.typography;
     const italicG = new Set(ty.composites.filter((c) => c.italic).map((c) => c.group));
@@ -1110,6 +1114,12 @@ export const mountTypeLevers = (host: HTMLElement, cleanups: (() => void)[], len
       const id = `p3-italic-why-${g}`;
       refuseOption(c.el, 'only', S63.italicPinned, id);
       const line = hook(stateLine(S63.italicPinned), 'italic-refused');
+      line.id = id;
+      row.append(line);
+    } else if (now !== 'both' && ty.composites.some((c) => c.group === g && Object.values(c.italicDefaultByMode ?? {}).some(Boolean))) {
+      const id = `p3-italic-why-${g}`;
+      refuseOption(c.el, 'both', S63.italicInMode, id);
+      const line = hook(stateLine(S63.italicInMode), 'italic-refused');
       line.id = id;
       row.append(line);
     }
