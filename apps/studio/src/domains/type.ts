@@ -205,6 +205,9 @@ export const S63 = {
   pinStale: (was: string, now: string): string => `Pinned to ${was}, but this text type now uses ${now}. Enter the style again to pin it to ${now}, or the pin is dropped at export.`,
   pinNone: 'No text type has a font family to pin a style to.',
   pinItalicOnly: (types: readonly string[]): string => `Not listed: ${types.join(' and ')}, set to Italic only. A pinned style would replace the italic.`,
+  /** #5204: a text type another mode sets italic (`modeLevers.<mode>.italicDefault`), which the engine refuses a pin on
+   *  too. DRAFT (#5204): OWNER DECISION, copy. */
+  pinItalicInMode: (types: readonly string[]): string => `Not listed: ${types.join(' and ')}, set to italic in another mode. A pinned style would replace the italic there.`,
   // Line height and letter spacing
   lhLabel: 'Line height',
   lsLabel: 'Letter spacing',
@@ -1120,6 +1123,8 @@ export const mountTypeLevers = (host: HTMLElement, cleanups: (() => void)[], len
     const fam = ty.families.find((f) => f.group === g)?.stack[0];
     const italicOnly = ty.composites.some((c) => c.group === g && c.italicDefault);
     if (italicOnly) return [subLine(S63.pinItalicOnly([S63.groupName(g)]))];
+    // #5204: the engine refuses a pin on a type any mode sets italic, so the control offers none there either.
+    if (ty.composites.some((c) => c.group === g && Object.values(c.italicDefaultByMode ?? {}).some(Boolean))) return [subLine(S63.pinItalicInMode([S63.groupName(g)]))];
     if (!fam) return [];
     const out: HTMLElement[] = [];
     for (const role of ty.weightRoles.map((w) => w.role).filter((r) => ty.composites.some((c) => c.group === g && c.weightRole === r))) {
