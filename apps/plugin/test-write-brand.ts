@@ -284,6 +284,14 @@ const main = async () => {
     const loadedClash = [...with_.loaded].filter((k) => k.startsWith('Clash Display|'));
     ok(r1.guarded.ok && display.every((s) => loadedClash.includes(`Clash Display|${s}`)),
       `F: with Clash Display installed, each of its cuts is loaded before the write (${J(loadedClash)})`);
+    // #5204: Brand B sets display and title italic (`modeLevers.<mode>.italicDefault`), so a brand switch sets their
+    // styles' cut, through its `brand` twin, to Clash Display's italic. Expected is typed here: the cut Brand B's display
+    // twin holds, read off the brand plan, is Italic, and that face is planned and loaded before the write.
+    const cutTwin = p.brandPlan.flatMap((b) => b.rows).find((r) => r.name === 'pds3/brand/core/font/style/display/default');
+    ok(JSON.stringify(cutTwin?.valuesByMode) === '["Regular","Italic"]',
+      `F: #5204 premise: display's cut has a brand twin, Regular in prism3 and Italic in Brand B (${J(cutTwin?.valuesByMode)})`);
+    ok(faces.some((x) => x.family === 'Clash Display' && x.style === 'Italic') && loadedClash.includes('Clash Display|Italic'),
+      `F: #5204 Brand B's italic heading cut, Clash Display Italic, is planned and loaded before the write (${J(loadedClash)})`);
     const without = new FileShim();
     without.faces = facesFor([prism3Alone()]).filter((x) => x.family !== 'Clash Display');
     const r2 = await apply(prism3, without);

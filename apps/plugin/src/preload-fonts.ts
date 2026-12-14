@@ -180,15 +180,32 @@ export const preloadFonts = async (
  * every brand's mode, is crossed with the cut of every text style bound to the family it feeds. Empty for one brand.
  * The cut is spelled for the file's own family: a brand's family that spells it otherwise is reported unavailable by the
  * preload, never re-spelled here.
+ *
+ * #5204: a cut can have a twin too (`core/font/style/<cat>/<role>`), when a brand sets a category italic
+ * (`modeLevers.<mode>.italicDefault`) or moves its weight. Then a brand switch sets the style's cut as well as its family,
+ * so each brand's mode also loads the pair it resolves to: its family twin's value with its cut twin's value, in that
+ * brand's mode.
  */
 export const brandFamilyFaces = (brand: readonly VarCollectionPlan[], text: TextStylePlan): FontName[] => {
   const out: FontName[] = [];
-  for (const p of brand) for (const row of p.rows) {
-    const m = /^([^/]+)\/brand\/(core\/font\/family\/.+)$/.exec(row.name);
-    if (!m) continue;
-    const fed = `${m[1]}/${m[2]}`;
-    const cuts = [...new Set(text.filter((r) => r.fontFamilyVar === fed).map((r) => r.fontStyle))];
-    for (const family of row.valuesByMode) if (typeof family === 'string') for (const style of cuts) out.push({ family, style });
+  for (const p of brand) {
+    const twinOf = new Map(p.rows.map((r) => [r.name, r] as const));
+    for (const row of p.rows) {
+      const m = /^([^/]+)\/brand\/(core\/font\/family\/.+)$/.exec(row.name);
+      if (!m) continue;
+      const fed = `${m[1]}/${m[2]}`;
+      const styles = text.filter((r) => r.fontFamilyVar === fed);
+      const cuts = [...new Set(styles.map((r) => r.fontStyle))];
+      for (const family of row.valuesByMode) if (typeof family === 'string') for (const style of cuts) out.push({ family, style });
+      for (const cutVar of new Set(styles.map((r) => r.fontStyleVar))) {
+        const cutTwin = cutVar?.startsWith(`${m[1]}/`) ? twinOf.get(`${m[1]}/brand/${cutVar.slice(m[1].length + 1)}`) : undefined;
+        if (!cutTwin) continue;
+        row.valuesByMode.forEach((family, k) => {
+          const style = cutTwin.valuesByMode[k];
+          if (typeof family === 'string' && typeof style === 'string') out.push({ family, style });
+        });
+      }
+    }
   }
   return out;
 };
