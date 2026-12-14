@@ -44,6 +44,11 @@ owner. In the Prism3 template that is display and title, so the smoke test's pin
 offers, and its oracle reads the per-mode italic too. Studio's mode-field classification (`test-shell-imports.ts`)
 counts `italicDefault` as a Type field.
 
+**The overlay-completeness gate bakes tracking.** These are the first type styles a mode carries into an overlay. The
+overlay writes tracking in px (#4128), and the canonical entry keeps the `letter-spacing-role` alias, so the gate
+failed 24 leaves that were right. `lint-overlay-completeness.ts` now resolves the multiplier and the font size itself,
+in the mode, from the canonical tree. Scaling the overlay's bake by 1.1 fails it, `WRONG VALUE` on the same 24.
+
 **The template.** `prism3.design.md` adds `italicDefault: [display, title]` to brand-b-light and brand-b-dark. Both
 modes must hold the same non-color settings (`applyBrandLayer` refuses otherwise).
 
