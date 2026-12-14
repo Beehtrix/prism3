@@ -8530,6 +8530,24 @@
       "value": "JetBrains Mono",
       "alias": null,
       "hiddenFromPublishing": true
+    },
+    {
+      "name": "pds3/brand/core/font/style/display/default",
+      "resolvedType": "STRING",
+      "scopes": [],
+      "description": "Each brand's value for core/font/style/display/default",
+      "value": "Italic",
+      "alias": null,
+      "hiddenFromPublishing": true
+    },
+    {
+      "name": "pds3/brand/core/font/style/title/default",
+      "resolvedType": "STRING",
+      "scopes": [],
+      "description": "Each brand's value for core/font/style/title/default",
+      "value": "Italic",
+      "alias": null,
+      "hiddenFromPublishing": true
     }
   ]
 }
