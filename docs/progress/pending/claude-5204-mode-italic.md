@@ -30,14 +30,23 @@ category upright there too, and a mode never has to know the base list to say wh
 **The italic witness is back** (`check-consumability.mjs`, as #5204's comment asked). Brand B's mode, built by a
 stock Style Dictionary, sets `--pds3-type-title-lg-default` to open with `italic`, and its body stays upright.
 
+**The read-back parity harness read the wrong brand** (`tools/exporter-comparison/adapt-figma-emission.ts`). It
+resolved a text style's bound variable through the first key of `valuesByMode`, which is file order, so `brand-b` came
+before `prism3`. The adapter already makes prism3 the `brand` collection's default mode, but this read never consulted
+it. Before this PR no twin moved a style's cut, so it never showed. With Brand B's italic twin, the emission's prism3
+title read italic, and `test:readback-parity` failed on 12 heading styles. It now reads each hop in its collection's
+default mode.
+
 **The template.** `prism3.design.md` adds `italicDefault: [display, title]` to brand-b-light and brand-b-dark. Both
 modes must hold the same non-color settings (`applyBrandLayer` refuses otherwise).
 
 **Not changed:**
 - A composite's `$description` names its base face and style, as it already did for a per-mode family.
 - An added brand's own `typography.italicDefault` is still dropped by `addBrandAsModes`. The lever now exists to carry
-  it, and whether it should is filed for the owner.
-- A cut twin in another family's spelling isn't respelled by `resolveCutPlan`. Filed.
+  it, and whether it should is filed for the owner (#5348).
+- A cut twin in another family's spelling isn't respelled by `resolveCutPlan` (#5347).
+- Clash Display ships no italic, though `face-weights.ts` lists one (#5346). So Brand B's italic headings are a
+  synthesized slant on the web, and the Figma cut won't load. Whether Brand B keeps them is the owner's call.
 
 **Mutations,** each after a `wip:` commit and reset after, each failing by name:
 - the lever ignored: `#5204(a) Brand B italic` and the overlay and Figma arms, plus the plugin's `F: #5204` arms;
