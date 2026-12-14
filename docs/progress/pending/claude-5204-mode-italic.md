@@ -37,6 +37,13 @@ it. Before this PR no twin moved a style's cut, so it never showed. With Brand B
 title read italic, and `test:readback-parity` failed on 12 heading styles. It now reads each hop in its collection's
 default mode.
 
+**Studio's Pin a cut** (`domains/type.ts`). It already offered no pin in an italic-default type, which the engine
+refuses. A type another mode sets italic is refused the same way, so it offers none there either, with a line of its
+own. The old line says "set to Italic only", which the type isn't in its base. The new line is DRAFT (#5204), for the
+owner. In the Prism3 template that is display and title, so the smoke test's pin lands on the first type it still
+offers, and its oracle reads the per-mode italic too. Studio's mode-field classification (`test-shell-imports.ts`)
+counts `italicDefault` as a Type field.
+
 **The template.** `prism3.design.md` adds `italicDefault: [display, title]` to brand-b-light and brand-b-dark. Both
 modes must hold the same non-color settings (`applyBrandLayer` refuses otherwise).
 
