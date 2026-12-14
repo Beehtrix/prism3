@@ -30,6 +30,7 @@ import type { DocSettings } from './doc-settings';
 import type { SetDue } from './as-built-ledger';
 import type { ThemeDetail } from './theme-detail';
 import type { ActivityStep, ActivityRunning } from './activity-log';
+import type { KeptRun } from './history-record';
 
 /** Messages the UI iframe sends TO the main thread. Wrapped in `{ pluginMessage }` on the wire. */
 export type UiToMain =
@@ -156,9 +157,6 @@ export type UiToMain =
    *  (`figma`), Light or Dark. The main thread keeps it in `clientStorage`, per person, and sends it back on
    *  `ui-ready` as `theme-pref`. */
   | { type: 'set-theme-pref'; pref: 'figma' | 'light' | 'dark' }
-  /** The person dragged or stepped the open Activity drawer to a height (#2176, the owner's AD1), in CSS pixels. The
-   *  main thread keeps it in `clientStorage`, per person, and sends it back on `ui-ready` as `activity-height`. */
-  | { type: 'set-activity-height'; px: number }
   /** Documentation's settings (#2909, owner decisions Q667 A and Q2909.23 A; the cover switch, #2977), kept in the
    *  file's root plugin data so they travel with it (`doc-settings.ts`). The main thread normalizes them, keeps them and
    *  answers `doc-settings` with what it kept. #4864: `add` marks a Docs add (Style guides' tables, Usage panels), which
@@ -214,6 +212,10 @@ export type UiToMain =
   /** #533 (Q110 A): a run the panel started has ended, and `line` is the Activity drawer's short line for it. The main
    *  thread shows it through `figma.notify` only while the window is the link strip (`run-notice.ts`). Writes nothing. */
   | { type: 'run-ended'; line: string }
+  /** #5176 (owner decision A, 2026-12-14): a run History drew a result for, as it drew it, to keep in the file's History
+   *  (`history-record.ts`). The main thread stamps who ran it and keeps the last 20. A small write of plugin data, never
+   *  refused: it is the run's record, not a write to the design. */
+  | { type: 'history-keep'; run: unknown }
   /** #2909 Q2909.8 A: the background hand-edit pass, after load. Answered with one `hand-edits` per set the file holds,
    *  then one with `done`. A read; a later request, or a write starting, ends an earlier pass. */
   | { type: 'hand-edits-request' }
@@ -691,11 +693,11 @@ export type MainToUi =
    *  when nothing was kept: the UI starts on Match Figma. Read by the plugin's UI entry (`ui/entry.ts`), never by the
    *  shared UI body's host messages. */
   | { type: 'theme-pref'; pref: 'figma' | 'light' | 'dark' }
-  /** The Activity drawer's height this person last chose (`set-activity-height`, #2176), read from `clientStorage` on
-   *  `ui-ready`. Not sent when nothing was kept: the drawer opens at its own height. Read by the plugin's UI entry. */
-  | { type: 'activity-height'; px: number }
   /** #4864: the add notice's View updates: open Update file. Read by the plugin's UI entry (`ui/entry.ts`), not the shared body. */
   | { type: 'open-update-file' }
+  /** #5176: the file's kept History, newest first, and the name this session's runs are kept under, on `ui-ready`. Read by
+   *  the plugin's UI entry (`ui/entry.ts`), which hands it to History (`shell/activity.ts`). */
+  | { type: 'history-kept'; runs: KeptRun[]; you: string }
   /** The file's Documentation settings (#2909, `doc-settings.ts`): on `ui-ready`, and as the answer to each
    *  `doc-settings-save`, with `error` when the save was refused (the settings are then the file's, unchanged). */
   | { type: 'doc-settings'; settings: DocSettings; error?: string; ok?: false }
