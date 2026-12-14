@@ -916,6 +916,12 @@ const refLegacyFixName = (n: string): string => refLegacyVar(CORE_GROUPS.has(n.s
   const D = (Object.values(buildTree(brandTheme({ ...two, typography: { ...two.typography, italicDefault: ['display'] }, modeLevers: { dark: { italicDefault: [] } } })).tree)[0] as any)?.type;
   ok(styleIn(D?.display?.lg?.emphasis, null) === 'italic' && D?.display?.lg?.emphasis?.$extensions?.prism3?.modes?.dark?.$value !== undefined && styleIn(D?.display?.lg?.emphasis, 'dark') === undefined,
     `#5204(d): a mode's empty list turns an italic-default category upright in that mode (base ${JSON.stringify(styleIn(D?.display?.lg?.emphasis, null))}, dark ${JSON.stringify(styleIn(D?.display?.lg?.emphasis, 'dark'))})`);
+  // The Figma cut follows the same mode, upright included: Playfair Display at 500 is 'Medium Italic' in the base and
+  // 'Medium' in dark (typed from the input, docs/34 shape 1), so a mode that drops the italic can't keep its italic cut.
+  const fontD = buildFigmaFont(brandTheme({ ...two, typography: { ...two.typography, italicDefault: ['display'] }, modeLevers: { dark: { italicDefault: [] } } }));
+  const cutD = (mode: string) => fontD.find((f) => f.$mode === mode)?.variables.find((v) => v.name === 'prism/core/font/style/display/emphasis')?.value;
+  ok(cutD('Default') === 'Medium Italic' && cutD('dark') === 'Medium',
+    `#5204(d) the Figma cut is upright in that mode too: core/font/style/display/emphasis is Medium Italic in Default and Medium in dark (${JSON.stringify({ Default: cutD('Default'), dark: cutD('dark') })})`);
   // (e) REFUSALS, by the brand-wide lever's rules.
   const threw = (lev: Record<string, unknown>, typo: Partial<NonNullable<BrandInput['typography']>> = {}): string => {
     try { brandTheme({ ...two, typography: { ...two.typography, ...typo }, modeLevers: { dark: lev } } as BrandInput); return ''; } catch (e) { return (e as Error).message; }
