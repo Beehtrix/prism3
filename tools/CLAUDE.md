@@ -62,6 +62,9 @@ Each line says what the tool measures and names its gate, if it has one. Details
   against each issue's real state. No gate, for three reasons its README gives.
 - `nest-exposed-cost/` — what a `nest-exposed` nested part would cost its parent (#681). No gate: nobody
   has decided the ceiling.
+- `orchestration/` — the merge-queue, mechanical-refresh and DRAFT-marker-strip checks an orchestrator
+  session runs as scripts (#5397 C3). `test.sh` and `test.sh --mutations` assert and exit non-zero, but
+  are not in `ci.yml` yet: that is a separate decision.
 - `release/` — `prepare.ts`, which prepares a plugin release and never publishes (#3147). Gate:
   `apps/plugin/test-git-stamp.ts`.
 - `restore-autostash/` — the mutation battery for the restore auto-stash hook (#1050). The hook is
