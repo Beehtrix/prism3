@@ -1294,7 +1294,8 @@ export const applyUpdate = async (
     const h = await placeBlockHeaders(host as unknown as BlockHeaderApi);
     const done = h.placed.filter((p) => p.outcome.status === 'placed' || (p.from && p.outcome.status === 'present'));
     if (done.length) res.headers = done.map(({ outcome: _o, ...d }) => d);
-    if (h.emptied.length) res.emptied = [...(res.emptied ?? []), ...h.emptied];
+    // Once each (#5391): a former page left holding only its header is named by the move, and again once that header goes.
+    if (h.emptied.length) res.emptied = [...new Set([...(res.emptied ?? []), ...h.emptied])];
   }
   // AN EARLIER RECORD, UPGRADED BEFORE THE FIRST SET IS WRITTEN (#5389, `upgradeRecord`): on every member of every set
   // the check read, but one it leaves off (updates off) or refuses, each path proven as recorded is stored in the current
