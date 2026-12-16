@@ -5,7 +5,8 @@
  * private `_scrim-backdrop` (Dialog's examples draw Scrim), its standalone size is Veil's 720px square, its tile is
  * Veil's drawing, its page is its own beside Veil, and its category and tier are Veil's (`overlay`, 3).
  *
- * No KB brief: the catalogue has no scrim brief, and nothing below cites one.
+ * No KB brief: the catalogue has no scrim brief, and nothing below cites one. Category `overlay`, the owner's
+ * choice on the wireframe (decision 5, comment 7777647450), as Veil's is (#4045 A).
  *
  * ── SCRIM IS MODALITY, VEIL IS MEDIA ────────────────────────────────────────────────────────────
  *

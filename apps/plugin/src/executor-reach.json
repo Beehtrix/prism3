@@ -64,6 +64,7 @@
     "82": [],
     "83": ["button", "button-destructive", "button-neutral", "toggle-button"],
     "84": [],
-    "85": ["switch-row"]
+    "85": ["switch-row"],
+    "86": ["dialog", "scrim"]
   }
 }

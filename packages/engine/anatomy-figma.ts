@@ -4076,7 +4076,9 @@ export const variantNameErrors = (def: ComponentDef, memberNames: string[]): str
     seen.add(name);
     // A pair with no `=` has no value: it reads as `undefined`, outside every domain, as it always has.
     const coord: Record<string, string | undefined> = {};
-    for (const kv of name.split(', ')) {
+    // A def with no declared axes at all (#5436, Scrim) projects one member with an empty coordinate: no pair to
+    // read. An empty name on a def that declares axes still splits to one pair with no key, and fails below.
+    for (const kv of name === '' && declared.size === 0 ? [] : name.split(', ')) {
       const [k = '', v] = kv.split('=');
       coord[k] = v;
       const dom = domain[k];
