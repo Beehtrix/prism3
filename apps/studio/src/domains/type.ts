@@ -199,7 +199,7 @@ export const S63 = {
   italicsTip: 'Upright ships no italic; Upright + italic adds one per weight; Italic only is italic.',
   italicPinned: 'This text type pins a font style. Clear the pin first: Italic only sets the style from the weight.',
   /** #5204: a text type another mode sets italic (`modeLevers.<mode>.italicDefault`) has no upright weight there to pair
-   *  an italic with, and the engine refuses Upright + italic on it. DRAFT (#5204): OWNER DECISION, copy. */
+   *  an italic with, and the engine refuses Upright + italic on it. Approved by the owner, 2026-12-14. */
   italicInMode: 'Another mode sets this text type italic, so it has no upright weight there to pair an italic with.',
   pinLabel: 'Pin a font style',
   pinTip: 'Set one weight’s font style as Figma names it, such as Light Condensed.',
@@ -209,7 +209,7 @@ export const S63 = {
   pinNone: 'No text type has a font family to pin a style to.',
   pinItalicOnly: (types: readonly string[]): string => `Not listed: ${types.join(' and ')}, set to Italic only. A pinned style would replace the italic.`,
   /** #5204: a text type another mode sets italic (`modeLevers.<mode>.italicDefault`), which the engine refuses a pin on
-   *  too. DRAFT (#5204): OWNER DECISION, copy. */
+   *  too. Approved by the owner, 2026-12-14. */
   pinItalicInMode: (types: readonly string[]): string => `Not listed: ${types.join(' and ')}, set to italic in another mode. A pinned style would replace the italic there.`,
   // Line height and letter spacing
   lhLabel: 'Line height',

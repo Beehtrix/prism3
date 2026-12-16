@@ -39,14 +39,14 @@ default mode.
 
 **Studio's Pin a cut** (`domains/type.ts`). It already offered no pin in an italic-default type, which the engine
 refuses. A type another mode sets italic is refused the same way, so it offers none there either, with a line of its
-own. The old line says "set to Italic only", which the type isn't in its base. The new line is DRAFT (#5204), for the
-owner. In the Prism3 template that is display and title, so the smoke test's pin lands on the first type it still
+own. The old line says "set to Italic only", which the type isn't in its base. The new line is the
+owner's, approved on 2026-12-14. In the Prism3 template that is display and title, so the smoke test's pin lands on the first type it still
 offers, and its oracle reads the per-mode italic too. Studio's mode-field classification (`test-shell-imports.ts`)
 counts `italicDefault` as a Type field.
 
 **Studio's Italic styles chips.** The engine refuses Upright + italic on a type a mode sets italic, so on the Prism3
 template a click on Display's Upright + italic saved nothing. The chip is now disabled there, with its reason, a second
-DRAFT (#5204) line. The #2192 walk takes label and eyebrow for the transitions it took on display and title, and a new
+line the owner approved. The #2192 walk takes label and eyebrow for the transitions it took on display and title, and a new
 arm checks the refusal (dropping it fails `#2192 … #5204 Upright + italic is refused on display and title`). The
 chrome oracle of the template's levers (`BRAND_B_LEVERS`) carries the italic headings.
 

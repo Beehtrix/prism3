@@ -767,22 +767,17 @@ export const brandTheme = (brandInput: BrandInputAuthored): Theme => {
     for (const [m, lev] of Object.entries(modeLevers)) {
       if (lev?.italicDefault === undefined) continue;
       if (!Array.isArray(lev.italicDefault))
-        // DRAFT (#5204)
         throw new Error(`modeLevers.${m}.italicDefault: a list of type categories (${TYPE_GROUPS.join('/')}), as typography.italicDefault is.`);
       const own = new Set(lev.italicDefault);
       for (const g of own) {
         if (!(TYPE_GROUPS as readonly string[]).includes(g))
-          // DRAFT (#5204)
           throw new Error(`modeLevers.${m}.italicDefault: '${g}' is not a type category (${TYPE_GROUPS.join('/')}).`);
         if (!boundGroups.has(g))
-          // DRAFT (#5204)
           throw new Error(`modeLevers.${m}.italicDefault: '${g}' is not a category this brand binds a face for (${[...boundGroups].join('/')}).`);
         if (paired.has(g))
-          // DRAFT (#5204)
           throw new Error(`modeLevers.${m}.italicDefault: '${g}' is also in typography.italics. A category that is italic by default has no upright weight to pair an -italic variant with, so every twin would repeat its bare weight. Keep '${g}' in one list.`);
         for (const [role, pin] of Object.entries(pins[g] ?? {}))
           if (pin)
-            // DRAFT (#5204)
             throw new Error(`typography.faces.${g}.${role}: '${g}' is italic by default in ${m} (modeLevers.${m}.italicDefault), and a pin binds its style verbatim, so the upright cut '${pin.style}' would contradict it. Remove the pin, or take '${g}' out of modeLevers.${m}.italicDefault.`);
       }
       for (const c of typography.composites) {
