@@ -5158,6 +5158,15 @@
             "success"
           ],
           "kind": "runtime"
+        },
+        "footer": {
+          "values": [
+            "none",
+            "message",
+            "count",
+            "both"
+          ],
+          "kind": "authoring"
         }
       },
       "accessibility": {
@@ -7053,10 +7062,6 @@
         {
           "class": "responsive-layout",
           "disposition": "UNSUPPORTED"
-        },
-        {
-          "class": "semantics",
-          "disposition": "REFUSED"
         },
         {
           "class": "right-to-left",

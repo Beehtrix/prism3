@@ -596,7 +596,7 @@
           ],
           "parts": {
             "caret": {
-              "members": 12,
+              "members": 48,
               "where": {
                 "state": [
                   "focus-visible"
@@ -604,7 +604,7 @@
               }
             },
             "control": {
-              "members": 60,
+              "members": 240,
               "where": {
                 "state": [
                   "disabled",
@@ -616,7 +616,7 @@
               }
             },
             "gripGlyph": {
-              "members": 84,
+              "members": 336,
               "where": {}
             }
           }
@@ -1449,7 +1449,7 @@
           ],
           "parts": {
             "control": {
-              "members": 18,
+              "members": 72,
               "where": {
                 "state": [
                   "filled",
@@ -1715,7 +1715,7 @@
           ],
           "parts": {
             "control": {
-              "members": 6,
+              "members": 24,
               "where": {
                 "state": [
                   "focus-visible",
@@ -2284,7 +2284,7 @@
           ],
           "parts": {
             "control": {
-              "members": 18,
+              "members": 72,
               "where": {
                 "state": [
                   "filled",
@@ -2585,7 +2585,7 @@
           ],
           "parts": {
             "control": {
-              "members": 18,
+              "members": 72,
               "where": {
                 "state": [
                   "filled",
@@ -3003,7 +3003,7 @@
           ],
           "parts": {
             "control": {
-              "members": 12,
+              "members": 48,
               "where": {
                 "state": [
                   "disabled"
@@ -3386,7 +3386,7 @@
           ],
           "parts": {
             "control": {
-              "members": 12,
+              "members": 48,
               "where": {
                 "state": [
                   "disabled"
@@ -4352,7 +4352,7 @@
           ],
           "parts": {
             "gripGlyph": {
-              "members": 12,
+              "members": 48,
               "where": {
                 "state": [
                   "disabled"
@@ -4360,7 +4360,7 @@
               }
             },
             "placeholder": {
-              "members": 12,
+              "members": 48,
               "where": {
                 "state": [
                   "disabled"
@@ -4654,6 +4654,7 @@
         },
         "switch-row": {
           "keys": [
+            "disabled.indicator",
             "disabled.label"
           ],
           "parts": {}
@@ -4702,8 +4703,12 @@
           ],
           "parts": {
             "counter": {
-              "members": 12,
+              "members": 24,
               "where": {
+                "footer": [
+                  "both",
+                  "count"
+                ],
                 "state": [
                   "disabled"
                 ]
@@ -4887,7 +4892,7 @@
           ],
           "parts": {
             "control": {
-              "members": 3,
+              "members": 12,
               "where": {
                 "state": [
                   "hover"
@@ -5117,7 +5122,7 @@
           ],
           "parts": {
             "control": {
-              "members": 9,
+              "members": 36,
               "where": {
                 "state": [
                   "filled",
@@ -5280,7 +5285,7 @@
           ],
           "parts": {
             "control": {
-              "members": 72,
+              "members": 288,
               "where": {
                 "state": [
                   "filled",
@@ -6541,7 +6546,7 @@
           ],
           "parts": {
             "gripGlyph": {
-              "members": 72,
+              "members": 288,
               "where": {
                 "state": [
                   "filled",
@@ -18175,7 +18180,7 @@
           ],
           "parts": {
             "caret": {
-              "members": 12,
+              "members": 48,
               "where": {
                 "state": [
                   "focus-visible"
@@ -18183,7 +18188,7 @@
               }
             },
             "value": {
-              "members": 36,
+              "members": 144,
               "where": {
                 "state": [
                   "filled",
@@ -18562,6 +18567,17 @@
             }
           }
         },
+        "switch-row": {
+          "keys": [
+            "indicator"
+          ],
+          "parts": {
+            "description": {
+              "members": 4,
+              "where": {}
+            }
+          }
+        },
         "text-field": {
           "keys": [
             "label.empty",
@@ -18598,8 +18614,12 @@
           ],
           "parts": {
             "counter": {
-              "members": 72,
+              "members": 144,
               "where": {
+                "footer": [
+                  "both",
+                  "count"
+                ],
                 "state": [
                   "filled",
                   "focus-visible",
@@ -18611,7 +18631,7 @@
               }
             },
             "placeholder": {
-              "members": 36,
+              "members": 144,
               "where": {
                 "state": [
                   "focus-visible",
@@ -19250,7 +19270,7 @@
           ],
           "parts": {
             "caret": {
-              "members": 4,
+              "members": 16,
               "where": {
                 "size": [
                   "large"
@@ -19617,7 +19637,7 @@
           ],
           "parts": {
             "caret": {
-              "members": 4,
+              "members": 16,
               "where": {
                 "size": [
                   "medium"
@@ -20076,7 +20096,7 @@
           ],
           "parts": {
             "caret": {
-              "members": 4,
+              "members": 16,
               "where": {
                 "size": [
                   "small"
@@ -21116,7 +21136,7 @@
           ],
           "parts": {
             "control": {
-              "members": 24,
+              "members": 96,
               "where": {
                 "state": [
                   "focus-visible",
@@ -23989,7 +24009,7 @@
           ],
           "parts": {
             "gripGlyph": {
-              "members": 84,
+              "members": 336,
               "where": {}
             }
           }
@@ -25308,7 +25328,7 @@
           ],
           "parts": {
             "control": {
-              "members": 84,
+              "members": 336,
               "where": {}
             }
           }
@@ -27712,6 +27732,17 @@
             }
           }
         },
+        "switch-row": {
+          "keys": [
+            "description-gap"
+          ],
+          "parts": {
+            "textStack": {
+              "members": 4,
+              "where": {}
+            }
+          }
+        },
         "tag": {
           "keys": [
             "size.large.dismissible.gap",
@@ -28157,7 +28188,7 @@
           ],
           "parts": {
             "control": {
-              "members": 20,
+              "members": 80,
               "where": {
                 "size": [
                   "small"
@@ -28814,21 +28845,9 @@
             "size.small.gap"
           ],
           "parts": {
-            "content": {
-              "members": 2,
-              "where": {
-                "size": [
-                  "small"
-                ]
-              }
-            },
             "row": {
-              "members": 2,
-              "where": {
-                "size": [
-                  "medium"
-                ]
-              }
+              "members": 4,
+              "where": {}
             }
           }
         },
@@ -28929,11 +28948,11 @@
           ],
           "parts": {
             "container": {
-              "members": 84,
+              "members": 336,
               "where": {}
             },
             "control": {
-              "members": 40,
+              "members": 160,
               "where": {
                 "size": [
                   "large",
@@ -28948,17 +28967,15 @@
                 ]
               }
             },
-            "counterCell": {
-              "members": 84,
-              "where": {}
-            },
-            "messageCell": {
-              "members": 84,
-              "where": {}
-            },
-            "messageRow": {
-              "members": 84,
-              "where": {}
+            "footer": {
+              "members": 252,
+              "where": {
+                "footer": [
+                  "both",
+                  "count",
+                  "message"
+                ]
+              }
             }
           }
         },
@@ -29357,7 +29374,7 @@
             "size.medium.gap"
           ],
           "parts": {
-            "content": {
+            "row": {
               "members": 2,
               "where": {
                 "size": [
@@ -29867,7 +29884,7 @@
           ],
           "parts": {
             "control": {
-              "members": 40,
+              "members": 160,
               "where": {
                 "size": [
                   "medium",
@@ -30235,7 +30252,7 @@
           ],
           "parts": {
             "control": {
-              "members": 20,
+              "members": 80,
               "where": {
                 "size": [
                   "large"
@@ -30694,7 +30711,7 @@
           ],
           "parts": {
             "placeholder": {
-              "members": 16,
+              "members": 64,
               "where": {
                 "size": [
                   "large"
@@ -30708,7 +30725,7 @@
               }
             },
             "value": {
-              "members": 12,
+              "members": 48,
               "where": {
                 "size": [
                   "large"
@@ -31216,7 +31233,7 @@
           ],
           "parts": {
             "placeholder": {
-              "members": 16,
+              "members": 64,
               "where": {
                 "size": [
                   "medium"
@@ -31230,7 +31247,7 @@
               }
             },
             "value": {
-              "members": 12,
+              "members": 48,
               "where": {
                 "size": [
                   "medium"
@@ -31949,7 +31966,7 @@
           ],
           "parts": {
             "placeholder": {
-              "members": 16,
+              "members": 64,
               "where": {
                 "size": [
                   "small"
@@ -31963,7 +31980,7 @@
               }
             },
             "value": {
-              "members": 12,
+              "members": 48,
               "where": {
                 "size": [
                   "small"
@@ -32377,9 +32394,15 @@
         },
         "switch-row": {
           "keys": [
+            "description.medium.text",
+            "description.small.text",
             "size.small.text"
           ],
           "parts": {
+            "description": {
+              "members": 4,
+              "where": {}
+            },
             "label": {
               "members": 2,
               "where": {
@@ -32617,8 +32640,13 @@
           ],
           "parts": {
             "counter": {
-              "members": 84,
-              "where": {}
+              "members": 168,
+              "where": {
+                "footer": [
+                  "both",
+                  "count"
+                ]
+              }
             }
           }
         }
@@ -37589,11 +37617,13 @@
       "tokens": [
         "color.disabled.text",
         "color.text.primary",
+        "color.text.secondary",
         "control.size.md.track",
         "control.size.sm.track",
         "size.md.height",
         "size.sm.height",
         "space.0",
+        "space.050",
         "space.075",
         "space.100",
         "space.150",
@@ -37840,8 +37870,14 @@
       "drawnNotDeclared": []
     },
     "textarea": {
-      "members": 84,
+      "members": 336,
       "axes": {
+        "footer": [
+          "both",
+          "count",
+          "message",
+          "none"
+        ],
         "size": [
           "large",
           "medium",

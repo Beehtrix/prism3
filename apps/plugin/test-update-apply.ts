@@ -4066,7 +4066,8 @@ section('grid — a set laid out in another axis order reads its members as move
     return figmaAnatomySet(d as never, { swapTarget: SWAP_TARGET });
   };
   const at = (set: Node): Map<string, string> => new Map(membersOf(set).map((m) => [String(m.name), `${m.x},${m.y}`] as const));
-  for (const [id, n, axis] of [['button', 576, 'x'], ['icon-button', 216, 'x'], ['select', 56, 'y'], ['textarea', 56, 'y']] as const) {
+  // Textarea's 56 × its four `footer` values (#5424): 224.
+  for (const [id, n, axis] of [['button', 576, 'x'], ['icon-button', 216, 'x'], ['select', 56, 'y'], ['textarea', 224, 'y']] as const) {
     const along = axis === 'x' ? 'state' : 'size';
     const plans = plansOf(id);
     const w = await world(id, reordered(id, along));
@@ -5708,9 +5709,10 @@ section('field style — a field set built in one Field style is redrawn in plac
       const ringsBefore = [...before.members.values()].filter((b) => [...b.kids.keys()].some((k) => RING.test(k))).length;
       const ringsAfter = [...after.members.values()].filter((b) => [...b.kids.keys()].some((k) => RING.test(k))).length;
       ok(lost.length === 0 && JSON.stringify(after.set) === JSON.stringify(before.set), `field style/${tag} in place: the set, every member and every node under it keep their keys and ids${dropsRing ? ', but for the ring Outline does not draw' : ''} (${lost.slice(0, 2).join('; ') || 'all kept'})`);
-      // 24 = 3 sizes × 4 statuses × the 2 focus states, typed.
-      ok(dropsRing ? ringsBefore === 24 && ringsAfter === 0 : ringsBefore === 0 && ringsAfter === 24,
-        `field style/${tag} ring (#3399): the focus ring is on all 24 focus members under underline and on none under outline (before ${ringsBefore}, after ${ringsAfter})`);
+      // 24 = 3 sizes × 4 statuses × the 2 focus states, typed; textarea's × its 4 `footer` values (#5424), 96.
+      const FOCUS = id === 'textarea' ? 96 : 24;
+      ok(dropsRing ? ringsBefore === FOCUS && ringsAfter === 0 : ringsBefore === 0 && ringsAfter === FOCUS,
+        `field style/${tag} ring (#3399): the focus ring is on all ${FOCUS} focus members under underline and on none under outline (before ${ringsBefore}, after ${ringsAfter})`);
       // THE WASH (#2774, then #2926): until #2926 an outline hover washed and had to draw translucent; since #2926 no
       // field washes under either style, so no plan asks for one in either direction.
       const washed = to.filter((p) => /\/overlay\//.test(String(findPart(p.root as unknown as Node, 'control')?.paints?.fills ?? ''))).map((p) => planComponentName(p));
@@ -6060,11 +6062,14 @@ section('option rows — a set built before the content box (#2894, owner Q539) 
 // real def's projection on both sides (Accordion's #2594 section above). EXPECTED is typed here: each row's member count
 // and its two flow children, which the dry run lists as moving into `content`, kept. Mutations: the executor offering the
 // new frame no children → `rows/moved children`, `rows/agree`; the dry run listing no moves → `rows/dry run moves`.
-for (const [ROW, MEMBERS, FLOW] of [['radio-row', 6, ['controlCell', 'label']], ['checkbox-row', 6, ['controlCell', 'label']], ['switch-row', 4, ['label', 'controlCell']]] as const) {
+// Switch.Row left this loop at #5435: its root now holds the text column and the control cell itself, with no `content`,
+// so no reconstruction from today's def is its #2894 shape. Its update from the shape main last built is the #5435
+// section below.
+for (const [ROW, MEMBERS, FLOW] of [['radio-row', 6, ['controlCell', 'label']], ['checkbox-row', 6, ['controlCell', 'label']]] as const) {
   // The #2894 target is the row as #2894 built it, which #3153 has since changed: `before3153` puts that back.
   const now = before3153(componentDefs.find((x) => x.id === ROW)!) as typeof componentDefs[number];
   const { content, ...restParts } = now.anatomy.parts;
-  const padded = ROW !== 'switch-row';
+  const padded = true;
   const { padding: _p, minHeight: _m, ...rowRest } = now.anatomy.parts.row;
   const before2894 = {
     ...now,
@@ -6122,7 +6127,8 @@ section('option rows — a set built before #3153 (owner Q852, Q853 A) takes the
 // that was in the member before keeps its id (the label MOVES into the text column), the set gains the description's
 // two properties (off by default), and a designer's binding on one member's label is kept and reported as a hand edit.
 // Mutation: the description boolean defaulting on → `rows3153/structure`, `rows3153/description`.
-for (const [ROW, MEMBERS, STACKED] of [['checkbox-row', 6, true], ['radio-row', 6, true], ['switch-row', 4, false]] as const) {
+// Switch.Row left this loop at #5435 (see the #5435 section): its description arrived then, on a different structure.
+for (const [ROW, MEMBERS, STACKED] of [['checkbox-row', 6, true], ['radio-row', 6, true]] as [string, number, boolean][]) {
   const def = componentDefs.find((x) => x.id === ROW)!;
   const old = before3153(def);
   const newPlans = plansOf(ROW);
@@ -6192,7 +6198,8 @@ section('option rows — a set built before #3173 (owner Q3173 A) takes the 12px
 // 8 and 12. THE UPDATE: today's plans, through one Update file. EXPECTED, typed here: the gap variable per size,
 // `space/100` / `space/150` / `space/150`, so only the medium members read update; every key and id kept.
 const GAP_VAR_3173: Record<string, string> = { small: 'space/100', medium: 'space/150', large: 'space/150' };
-for (const [ROW, MEMBERS] of [['checkbox-row', 6], ['radio-row', 6], ['switch-row', 4]] as const) {
+// Switch.Row left this loop at #5435: its gap moved from `content` to the row, which the #5435 section measures.
+for (const [ROW, MEMBERS] of [['checkbox-row', 6], ['radio-row', 6]] as const) {
   const def = componentDefs.find((x) => x.id === ROW)!;
   const old = { ...def, tokens: { ...def.tokens, 'size.medium.gap': 'space.100' } } as typeof def;
   const newPlans = plansOf(ROW);
@@ -6231,6 +6238,77 @@ for (const [ROW, MEMBERS] of [['checkbox-row', 6], ['radio-row', 6], ['switch-ro
     `${ROW} rows3173/kept: the set, all ${MEMBERS} members and every node keep their keys and ids (${lost.slice(0, 2).join('; ') || 'none moved'})`);
   const post = (await previewUpdate(w.host, [{ def: ROW, plans: newPlans }])).sets[0];
   ok(post.counts.current === MEMBERS && post.handEdits.length === 0, `${ROW} rows3173/current: the next dry run reads all ${MEMBERS} current (${JSON.stringify(post.counts)})`);
+}
+
+/* ── switch row's trailing switch and description (#5435) ─────────────────────────────────────────────── */
+section('switch row — a set built before #5435 (owner decision A) takes the space-between root, the text column and the description in place, every member and node kept');
+// THE FILE: Switch.Row as main built it before #5435: the row centers one `content` box, which holds [label, controlCell]
+// top-aligned with the gap on itself; no text column, no description, no description properties. Reconstructed from
+// today's def by putting those facts back, so the subject is the real def's projection on both sides. THE UPDATE: today's
+// plans, through one Update file. EXPECTED, typed here: 4 members; the row holding [textStack, controlCell], centered and
+// space-between; the text column [label, description] with the description hidden; the set gaining the description's two
+// properties, off by default; every node that was in a member keeps its id (the label and the control cell MOVE out of
+// `content`, which is the one node the update may remove); the next dry run current.
+// Mutation: the row's justify back to start in the def → `switch5435/structure`.
+{
+  const ROW = 'switch-row', MEMBERS = 4;
+  const def = componentDefs.find((x) => x.id === ROW)!;
+  const a = def.anatomy!;
+  const { textStack: _t, description: _d, ...restParts } = a.parts;
+  const { gap: rowGap, ...rowRest } = a.parts.row;
+  const fp = def.figmaProperties!;
+  const { description: _dt, ...texts } = fp.texts ?? {};
+  const { description: _db, ...booleans } = fp.booleans ?? {};
+  const old = {
+    ...def,
+    tokens: Object.fromEntries(Object.entries(def.tokens).filter(([k]) => !/description|indicator/.test(k))),
+    anatomy: { ...a, parts: {
+      ...restParts,
+      row: { ...rowRest, layout: { ...rowRest.layout!, justify: 'start' }, children: ['content'] },
+      content: { kind: 'box', role: 'presentation', layout: { direction: 'row', align: 'start', justify: 'start', sizing: { x: 'hug', y: 'hug' } }, gap: rowGap, children: ['label', 'controlCell'] },
+    } },
+    figmaProperties: { ...fp, texts, booleans },
+  } as typeof def;
+  const newPlans = plansOf(ROW);
+  const w = await world(ROW, figmaAnatomySet(old, { swapTarget: SWAP_TARGET }), {
+    extraVars: newPlans.flatMap((q) => [...planBoundVars(q.root), ...planPaintVars(q.root)]),
+    extraStyles: newPlans.flatMap((q) => planTextStyles(q.root)),
+  });
+  const kids = (n: Node | undefined): string[] => ((n?.children as Node[] | undefined) ?? []).map((c) => String(c.name));
+  ok(membersOf(w.set()).length === MEMBERS && membersOf(w.set()).every((m) => JSON.stringify(kids(m)) === '["content"]' && JSON.stringify(kids(childNamed(m, 'content'))) === '["label","controlCell"]'),
+    `switch5435 premise: the file holds ${MEMBERS} members built before #5435, each centering content, which holds [label, controlCell] (${kids(membersOf(w.set())[0]).join(', ')})`);
+  const before = identityOf(w.set());
+  const { pre, res } = await confirm(w, [{ def: ROW, plans: newPlans }]);
+  const p = pre.sets[0];
+  ok(p.counts.update === MEMBERS && p.counts.add === 0 && p.counts.drop === 0 && p.renames.length === 0 && !p.blockers.length && !p.replacements.length,
+    `switch5435/dry run: all ${MEMBERS} members read update, none added, dropped, renamed or replaced, nothing refused (${JSON.stringify(p.counts)}, ${p.blockers.join('; ') || 'no blockers'}, ${p.replacements.length} replacements)`);
+  ok(applyVerdict(res).ok, `switch5435/verdict: ${applyVerdict(res).headline} (${applyVerdict(res).lines.slice(0, 2).join(' | ').slice(0, 240)})`);
+  const after = identityOf(w.set());
+  const movedMembers = [...before.members].filter(([name, b]) => after.members.get(name)?.key !== b.key || after.members.get(name)?.id !== b.id).map(([n]) => n);
+  ok(JSON.stringify(after.set) === JSON.stringify(before.set) && movedMembers.length === 0 && after.members.size === MEMBERS,
+    `switch5435/members kept: the set and all ${MEMBERS} members keep their keys and ids (${movedMembers.join('; ') || 'none moved'})`);
+  // REBUILT, AND ONLY THERE: the update path moves a node INTO an inserted frame (#2595) but not up OUT of one, so the
+  // label and the control cell, which leave `content`, are rebuilt with it. The owner accepted the reflow (no placed
+  // consumers yet, #5435); this holds that nothing outside `content`'s subtree is lost, and names what is.
+  const lost: string[] = [], outside: string[] = [];
+  for (const [name, b] of before.members) {
+    const now = new Set([...(after.members.get(name)?.kids.values() ?? [])]);
+    for (const [path, id] of b.kids) if (!now.has(id)) (/^content#\d+/.test(path) ? lost : outside).push(`${name}: ${path}`);
+  }
+  ok(outside.length === 0 && lost.length > 0,
+    `switch5435/kept: every node outside content keeps its id; content's subtree (the label, the control cell and the nested switch) is rebuilt, the reflow the owner accepted (outside lost: ${outside.slice(0, 2).join('; ') || 'none'}; rebuilt: ${lost.length})`);
+  const shape = membersOf(w.set()).filter((m) => {
+    const t = childNamed(m, 'textStack');
+    return !(JSON.stringify(kids(m)) === '["textStack","controlCell"]' && m.counterAxisAlignItems === 'CENTER' && m.primaryAxisAlignItems === 'SPACE_BETWEEN'
+      && JSON.stringify(kids(t)) === '["label","description"]' && childNamed(t, 'description').visible === false);
+  });
+  ok(shape.length === 0, `switch5435/structure: every member's row holds [textStack, controlCell], centered and space-between, the text column [label, description], the description hidden (${shape.slice(0, 2).map((m) => `${String(m.name)}: ${String(m.primaryAxisAlignItems)} [${kids(m).join(', ')}]`).join('; ') || `all ${MEMBERS}`})`);
+  const defs = w.set().componentPropertyDefinitions as Record<string, { type: string; defaultValue?: unknown }>;
+  const bool = Object.entries(defs).find(([k, d]) => d.type === 'BOOLEAN' && /^description/.test(k));
+  const text = Object.entries(defs).find(([k, d]) => d.type === 'TEXT' && /^description text/.test(k));
+  ok(!!bool && bool[1].defaultValue === false && !!text, `switch5435/description: the set gains a description boolean, off by default, and its text property (${JSON.stringify(Object.keys(defs))})`);
+  const post = (await previewUpdate(w.host, [{ def: ROW, plans: newPlans }])).sets[0];
+  ok(post.counts.current === MEMBERS && post.handEdits.length === 0, `switch5435/current: the next dry run reads all ${MEMBERS} current (${JSON.stringify(post.counts)})`);
 }
 
 /* ── accordion header row (#2594) ────────────────────────────────────────────────────────────────────── */
@@ -6754,25 +6832,28 @@ section("label dims — a field built while its label read at rest on every memb
     const w = await world(id, old, { fileSets: [{ name: 'field-label', variants: LABEL_MEMBERS }], componentProps });
     const members = membersOf(w.set());
     const disabled = (m: Node): boolean => String(m.name).split(', ').includes('state=disabled');
-    ok(members.length === 84 && members.filter(disabled).length === 12 && members.every((m) => stateOf(labelOf(m)) === 'rest'),
-      `premise: the ${id} file holds 84 members, 12 disabled, each label instancing FieldLabel at state=rest (${members.length}; ${[...new Set(members.map((m) => stateOf(labelOf(m))))].join(', ')})`);
+    // Textarea's set is the others' × its four `footer` values (#5424).
+    const k = id === 'textarea' ? 4 : 1;
+    const [ALL, DIS, REST] = [84 * k, 12 * k, 72 * k];
+    ok(members.length === ALL && members.filter(disabled).length === DIS && members.every((m) => stateOf(labelOf(m)) === 'rest'),
+      `premise: the ${id} file holds ${ALL} members, ${DIS} disabled, each label instancing FieldLabel at state=rest (${members.length}; ${[...new Set(members.map((m) => stateOf(labelOf(m))))].join(', ')})`);
     const labelIds = new Map(members.map((m) => [String(m.name), String(labelOf(m)?.id)] as const));
     const before = identityOf(w.set());
     const { pre, res } = await confirm(w, [{ def: id, plans: planned }]);
     const p = pre.sets[0];
-    ok(p.counts.update === 12 && p.counts.current === 72 && p.counts.add + p.counts.drop === 0 && !p.blockers.length && !p.replacements.length,
-      `${id} label/dry run: the 12 disabled members read update, the other 72 current, nothing added, dropped or replaced (${JSON.stringify(p.counts)}; ${p.replacements.length} replacements)`);
+    ok(p.counts.update === DIS && p.counts.current === REST && p.counts.add + p.counts.drop === 0 && !p.blockers.length && !p.replacements.length,
+      `${id} label/dry run: the ${DIS} disabled members read update, the other ${REST} current, nothing added, dropped or replaced (${JSON.stringify(p.counts)}; ${p.replacements.length} replacements)`);
     const v = applyVerdict(res);
     ok(v.ok, `${id} label/verdict: ${v.headline} (${v.lines.slice(0, 2).join(' | ').slice(0, 240)})`);
     const wrong = membersOf(w.set()).filter((m) => stateOf(labelOf(m)) !== (disabled(m) ? 'disabled' : 'rest')).map((m) => `${String(m.name)}=${stateOf(labelOf(m))}`);
-    ok(wrong.length === 0, `${id} label/dimmed: the label instances FieldLabel at state=disabled on the 12 disabled members and at state=rest on the 72 others (${wrong.length} off: ${wrong.slice(0, 2).join('; ')})`);
+    ok(wrong.length === 0, `${id} label/dimmed: the label instances FieldLabel at state=disabled on the ${DIS} disabled members and at state=rest on the ${REST} others (${wrong.length} off: ${wrong.slice(0, 2).join('; ')})`);
     const after = identityOf(w.set());
     const moved = membersOf(w.set()).filter((m) => String(labelOf(m)?.id) !== labelIds.get(String(m.name))
       || after.members.get(String(m.name))?.key !== before.members.get(String(m.name))?.key).map((m) => String(m.name));
     ok(moved.length === 0 && JSON.stringify(after.set) === JSON.stringify(before.set),
-      `${id} label/in place: the set, every member's key and every label instance's id are kept, so the label was swapped, not rebuilt (${moved.slice(0, 2).join('; ') || 'all 84'})`);
+      `${id} label/in place: the set, every member's key and every label instance's id are kept, so the label was swapped, not rebuilt (${moved.slice(0, 2).join('; ') || `all ${ALL}`})`);
     const post = (await previewUpdate(w.host, [{ def: id, plans: planned }])).sets[0];
-    ok(post.counts.current === 84, `${id} label/current: the next dry run reads all 84 current (${JSON.stringify(post.counts)})`);
+    ok(post.counts.current === ALL, `${id} label/current: the next dry run reads all ${ALL} current (${JSON.stringify(post.counts)})`);
   }
 }
 
@@ -7439,7 +7520,8 @@ section('message default off — Update flips the set\'s `message` default to of
   // typed here as the old file's value, never read off the def, which now says false.
   const LABEL_MEMBERS = ['medium', 'small', 'large'].flatMap((size) => ['primary', 'secondary'].flatMap((emphasis) => ['regular', 'bold'].flatMap((weight) =>
     ['rest', 'disabled'].map((state) => `size=${size}, emphasis=${emphasis}, weight=${weight}, state=${state}`))));
-  for (const id of ['text-field', 'password-field', 'select', 'textarea']) {
+  // Textarea left the list with #5424: its message is a `footer` value, not a switch (the engine test holds it off by default).
+  for (const id of ['text-field', 'password-field', 'select']) {
     const d = componentDefs.find((x) => x.id === id)!;
     const fp = d.figmaProperties!;
     const oldDef = { ...d, figmaProperties: { ...fp, booleans: { ...fp.booleans, showMessage: { ...fp.booleans!.showMessage, default: true } } } };

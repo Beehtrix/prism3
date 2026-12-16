@@ -2018,7 +2018,7 @@
         {
           "class": "static-placeholder",
           "disposition": "LOWERED",
-          "description": "the CHARACTER COUNTER's live value (`maxLength` / `showCount`) — Figma draws a static \"0 / 200\" caption trailing the message, behind the `character count` boolean, off by default like `showCount`. Code counts graphemes, sets tabular numerals (`font-variant-numeric: tabular-nums`, which the type tokens do not carry, so Figma uses the caption style as it is) and paints the counter in the error role past the limit. In Figma, as in code, the counter and the message switch independently. In a right-to-left layout the counter anchors to the inline end, the LEFT, with the resize handle (brief §9); Figma members are drawn left to right."
+          "description": "the CHARACTER COUNTER's live value (`maxLength` / `showCount`) — Figma draws a static \"0 / 200\" caption trailing the message, at `footer=count` and `both`, absent by default like `showCount`. Code counts graphemes, sets tabular numerals (`font-variant-numeric: tabular-nums`, which the type tokens do not carry, so Figma uses the caption style as it is) and paints the counter in the error role past the limit. In Figma, as in code, the counter and the message show independently: the `footer` axis draws each, both or neither. In a right-to-left layout the counter anchors to the inline end, the LEFT, with the resize handle (brief §9); Figma members are drawn left to right."
         },
         {
           "class": "announcement",
@@ -2047,7 +2047,6 @@
           "The Polaris unbounded-growth bug cited in brief §3 and §13 as the evidence for always setting maxRows — attributed to the external research pass, no `_source-text` backing in the vault. The RULE stands on its own reasoning; the citation is what is unverified.",
           "The error stroke belongs on the CONTAINER, not the input, so a Windows scrollbar docks inside the error boundary rather than breaking it (brief §4). The Figma anatomy strokes the `control` box that wraps the text, which is that reading; the code-side node split (a wrapper carrying the border around the native <textarea>) is not expressed by anything a gate reads.",
           "The reserved rows are the value text's `minHeight` (rows × its line height), written by the executor after the text is appended to the auto-layout control. That Figma accepts and keeps a `minHeight` on a TEXT child of an auto-layout frame, with `textAutoResize: HEIGHT`, is modeled offline (the shim and the read-back) and not yet confirmed on a live host. Symptom if it is not kept: a `minHeight -> DISCARDED` miss, and a one-line-tall control.",
-          "With both the `message` and `character count` switches off, the message row is an auto-layout frame with no visible child, and the field relies on the host collapsing it to zero height (it has no padding of its own; the space above each part lives in that part's cell). Modeled offline, not yet confirmed on a live host. Symptom if it does not collapse: a sliver below the control.",
           "The resize grip is an ABSOLUTE child of the auto-layout control, placed at the control's built size and constrained `MAX`/`MAX`. That the host keeps it in the corner when the value text grows the control after paste (a designer typing more lines) is modeled offline, not yet confirmed on a live host. Symptom if it does not: a grip left at the old corner, inside the grown box.",
           "Brief §4 says `size` scales \"typography and padding only\". The projected `md` rung expresses both halves: this def and text-field each bind `type.body.md.default` for the value text (#1494). The code-API ladder does not: `size.{small,medium,large}.*` binds padding only, so a small or large textarea changes its padding and keeps the `md` type. Whether the field family binds a type role per size is a substrate question, filed as #862 rather than decided in a child def.",
           "rows / minRows / maxRows are in LINES and therefore resolve against the computed line-height, which brief §9 warns must be the RENDERED line box rather than an assumed Latin one (Arabic, Thai and Devanagari grow differently). No token expresses a line-height for this def to bind, so the constraint lives in prose only and nothing checks it."
@@ -2752,12 +2751,7 @@
         {
           "class": "responsive-layout",
           "disposition": "UNSUPPORTED",
-          "description": "THE FULL-WIDTH SETTINGS ROW, this component's actual habitat and layout rather than anatomy. The row HUGS its children here, so `label` and the control sit adjacent with the gap between them; a settings panel stretches the row and pins the control to the trailing edge, and `justify` on a hugging row cannot express that. `labelPosition: trailing` — the control-leading order for a switch among other form controls — is the same kind of fact: a prop that reorders this row, and the reordered form is the code projection's."
-        },
-        {
-          "class": "semantics",
-          "disposition": "REFUSED",
-          "description": "The `description` prop — helper text beneath the label, describedby-wired, where the CONSEQUENCE of the setting goes. Checkbox.Row and Radio.Row project theirs since #3153 (owner Q853 A); this row keeps it in code (Q3153.2 A). A second text part under `label` rather than beside it, which would change the row's vertical shape for content that is optional at every member."
+          "description": "`labelPosition: trailing` — the control-leading order for a switch among other form controls. A prop that reorders this row, and the reordered form is the code projection's; the Figma set draws the default, label-leading order. The full-width settings row itself is projected since #5435: the row's `space-between` pins the switch to the trailing edge when the row is stretched."
         },
         {
           "class": "right-to-left",

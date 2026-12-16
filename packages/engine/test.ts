@@ -19892,7 +19892,9 @@ arm: {
       for (const id of FIELDS) {
         const outline = figmaAnatomySet(def(id));
         const under = figmaAnatomySet(applyFieldStyle(def(id), 'underline'));
-        if (under.length !== 84 || outline.length !== 84) bad.count.push(`${id}: ${outline.length} outline, ${under.length} underline`);
+        // Textarea's 84 × its four `footer` values since #5424: a Figma axis of its own, not one Field style adds.
+        const members = id === 'textarea' ? 336 : 84;
+        if (under.length !== members || outline.length !== members) bad.count.push(`${id}: ${outline.length} outline, ${under.length} underline`);
         for (const p of under) {
           const st = String(p.coord.state), status = String(p.coord.status), at = `${id}@${p.size}/${status}/${st}`;
           const c = find(p.root, 'control');
@@ -19920,7 +19922,7 @@ arm: {
           if (FOCUS.includes(st) && find(p.root, 'focusRing')?.absoluteInset !== 'focus/ring/offset') bad.ring.push(`${at}: ${find(p.root, 'focusRing')?.absoluteInset}`);
         }
       }
-      ok(bad.count.length === 0, `#2695 Q14: each field keeps its 84 members under underline, no variant axis added (${bad.count.join('; ') || 'ok'})`);
+      ok(bad.count.length === 0, `#2695 Q14: each field keeps its members under underline (84, Textarea's 336), no variant axis added (${bad.count.join('; ') || 'ok'})`);
       ok(bad.line.length === 0, `#2695 Q2/Q3: the bottom line is 1px (border-width/hairline), and 2px (border-width/thick) at every focus-visible state (${bad.line.slice(0, 3).join('; ') || 'ok'})`);
       ok(bad.sides.length === 0, `#2695 Q2: top, end and start bind border-width/none, and no scalar weight is bound (${bad.sides.slice(0, 3).join('; ') || 'ok'})`);
       ok(bad.pad.length === 0, `#2695 Q5: the inline padding is space/0 on both sides (${bad.pad.slice(0, 3).join('; ') || 'ok'})`);
@@ -21036,8 +21038,10 @@ arm: {
       // (2) the three fields, at each size: the nested label follows, the input type scales, the geometry moves.
       for (const def of [textField, select, textarea]) {
         for (const size of SIZES) {
-          const empty = figmaAnatomyPlan(def, size, { status: 'default', state: 'focus-visible' } as never).root;
-          const filled = figmaAnatomyPlan(def, size, { status: 'default', state: 'filled' } as never).root;
+          // Textarea's message is drawn at `footer=message` (#5424); the other two fields carry no footer axis.
+          const foot = def === textarea ? { footer: 'message' } : {};
+          const empty = figmaAnatomyPlan(def, size, { status: 'default', state: 'focus-visible', ...foot } as never).root;
+          const filled = figmaAnatomyPlan(def, size, { status: 'default', state: 'filled', ...foot } as never).root;
           const label = findIn(empty, 'label');
           const ctl = findIn(empty, 'control');
           const bad: string[] = [];
@@ -21063,9 +21067,11 @@ arm: {
         // in-place update (#2265) lands every member of a set built before #2266 (they were all the medium field).
         // Kept by owner decision Q221 B as the named exception to #2501's smallest-to-largest. 72 until #2318's
         // `focus-visible-filled` column (size 3 × status 4 × state 7; 28 per size).
+        // Textarea's × its four `footer` values since #5424: 336, 112 per size.
         const set = figmaAnatomySet(def, { swapTarget: 'placeholder' });
-        ok(set.length === 84 && set[0].size === 'medium' && SIZES.every((sz) => set.filter((p) => p.size === sz).length === 28),
-          `#2266 ${def.id}: the set is 84 members, 28 per size, led by size=medium (got ${set.length}, first ${String(set[0]?.size)})`);
+        const k = def === textarea ? 4 : 1;
+        ok(set.length === 84 * k && set[0].size === 'medium' && SIZES.every((sz) => set.filter((p) => p.size === sz).length === 28 * k),
+          `#2266 ${def.id}: the set is ${84 * k} members, ${28 * k} per size, led by size=medium (got ${set.length}, first ${String(set[0]?.size)})`);
       }
 
       // (2b) #2318 (owner decision Q157, 2026-10-09): THE FOCUSED FIELD THAT HOLDS A VALUE, `state=focus-visible-filled`,
@@ -21103,7 +21109,8 @@ arm: {
           }
           const set = figmaAnatomySet(def, { swapTarget: 'placeholder' });
           const added = set.filter((p) => planComponentName(p).includes('state=focus-visible-filled'));
-          ok(bad.length === 0 && seen === 12 && added.length === 12,
+          // Textarea's 12 × its four `footer` values since #5424.
+          ok(bad.length === 0 && seen === 12 && added.length === (def === textarea ? 48 : 12),
             `#2318 ${def.id}: the focused field that holds a value shows the value in text.primary, no placeholder, no ring and the 2px focus edge in the focus (or status) color, ${def === textField ? 'with the caret immediately after the value' : 'with no caret'}, in all 12 new members (${added.length} built${bad.length ? `; WRONG: ${bad.slice(0, 4).join(' | ')}` : ''})`);
         }
       }
@@ -22556,27 +22563,29 @@ arm: {
       const taParts = textarea.anatomy!.parts;
       const withTa = (over: Record<string, unknown>) => ({ ...textarea, anatomy: { ...textarea.anatomy!, parts: { ...taParts, ...over } } }) as ComponentDef;
       const findIn = (n: AnatomyPlan['root'], name: string): AnatomyPlan['root'] | undefined => n.name === name ? n : n.children.map((c) => findIn(c, name)).find(Boolean);
-      const root = figmaAnatomySet(textarea, {})[0].root;
+      // #5424: the member that draws both, `footer=both`; the footer row carries the stack gap above it.
+      const root = figmaAnatomySet(textarea, {}).find((p) => p.coord.footer === 'both')!.root;
+      const ft = findIn(root, 'footer');
       const cc = findIn(root, 'counterCell');
       const mc = findIn(root, 'messageCell');
-      // #1751: the MESSAGE cell grows now, and the counter cell hugs its caption at the row's end.
-      ok(mc?.layoutGrow === 1 && cc?.layoutGrow === undefined && findIn(root, 'messageRow')?.layoutGrow === undefined && cc?.bound.paddingTop === 'space/100' && mc?.bound.paddingTop === 'space/100'
-        && cc?.bound.paddingBottom === undefined && mc?.bound.paddingBottom === undefined,
-        `textarea grow/paddingTop: the message cell grows (layoutGrow ${String(mc?.layoutGrow)}), the counter cell (${String(cc?.layoutGrow)}) and the row do not, and both cells bind the stack gap ABOVE only (top ${String(cc?.bound.paddingTop)}/${String(mc?.bound.paddingTop)}, bottom ${String(cc?.bound.paddingBottom)}/${String(mc?.bound.paddingBottom)})`);
+      ok(mc?.layoutGrow === 1 && cc?.layoutGrow === undefined && ft?.bound.paddingTop === 'space/100' && ft?.bound.paddingBottom === undefined
+        && cc?.bound.paddingTop === undefined && mc?.bound.paddingTop === undefined,
+        `textarea grow/paddingTop: at footer=both the message cell grows (layoutGrow ${String(mc?.layoutGrow)}), the counter cell does not (${String(cc?.layoutGrow)}), and the footer binds the stack gap ABOVE only (top ${String(ft?.bound.paddingTop)}, bottom ${String(ft?.bound.paddingBottom)}); neither cell pads (${String(mc?.bound.paddingTop)}/${String(cc?.bound.paddingTop)})`);
       const refuses = (d: ComponentDef, ...res: RegExp[]) => validateComponentDef(d).errors.some((e) => res.every((r) => r.test(e)));
       ok(refuses(withTa({ counter: { ...taParts.counter, grow: true } }), /declares 'grow'/, /only a 'box'/),
         "'grow' on a NON-box part is refused BY NAME");
-      // The row is unbounded only when it neither stretches nor fills: since #2292 the root is built at 320, so a
-      // row left at `sizing.x: 'fill'` stays bounded through `body` without its crossAxisFill. Hug it as well.
-      ok(refuses(withTa({ messageRow: { ...taParts.messageRow, crossAxisFill: undefined, layout: { ...taParts.messageRow.layout!, sizing: { ...taParts.messageRow.layout!.sizing, x: 'hug' } } } }), /declares 'grow'/, /does not bound its main axis/),
-        "'grow' under a row that is neither floored, fixed nor stretched across a column is refused BY NAME — the #989 silent no-op; a HUGGING messageRow with no crossAxisFill fires it, so the row's fill is load-bearing");
+      // The #989 silent no-op: the footer HUGGING, with no crossAxisFill, around the growing message cell.
+      ok(refuses(withTa({
+        footer: { ...taParts.footer, crossAxisFill: undefined, layout: { ...taParts.footer.layout!, sizing: { x: 'hug', y: 'hug' } } },
+      }), /declares 'grow'/, /does not bound its main axis/),
+        "'grow' under a row that is neither floored, fixed nor stretched across a column is refused BY NAME — the #989 silent no-op; a HUGGING row with no crossAxisFill fires it, so a row's fill is load-bearing");
       ok(refuses(withTa({ container: { ...taParts.container, grow: true } }), /anatomy ROOT and declares 'grow'/),
         "'grow' on the anatomy root is refused BY NAME");
       ok(refuses(withTa({ counter: { ...taParts.counter, paddingTop: 'root-gap' } }), /declares 'paddingTop'/, /only a 'box'/),
         "'paddingTop' on a NON-box part is refused BY NAME");
-      ok(refuses(withTa({ messageCell: { ...taParts.messageCell, layout: undefined } }), /declares 'paddingTop'/, /binds no 'layout'/),
+      ok(refuses(withTa({ footer: { ...taParts.footer, layout: undefined } }), /declares 'paddingTop'/, /binds no 'layout'/),
         "'paddingTop' on a box with no layout is refused BY NAME");
-      ok(refuses(withTa({ messageCell: { ...taParts.messageCell, padding: { block: 'pad-y', inlineLabel: 'pad-x' } } }), /both 'padding' and 'paddingTop'/),
+      ok(refuses(withTa({ footer: { ...taParts.footer, padding: { block: 'pad-y', inlineLabel: 'pad-x' } } }), /both 'padding' and 'paddingTop'/),
         "'paddingTop' beside 'padding' is refused BY NAME");
     }
 
@@ -22811,7 +22820,8 @@ arm: {
     //     `showMessage` boolean (Code input #2789, Search #2912, Slider #3554 Q-CC6) must join this list, and so take the same
     //     default. The expected `false` is the owner's answer, not a value read off any def (docs/34).
     {
-      const MESSAGE_OFF_FAMILY = ['card-number-field', 'code-input', 'counter', 'password-field', 'search-field', 'select', 'slider', 'text-field', 'textarea'];
+      // Textarea left the list with #5424: its message is a `footer` value, not a switch, held off by default below.
+      const MESSAGE_OFF_FAMILY = ['card-number-field', 'code-input', 'counter', 'password-field', 'search-field', 'select', 'slider', 'text-field'];
       const withMsg = componentDefs.filter((d) => d.figmaProperties?.booleans?.showMessage).map((d) => d.id).sort();
       ok(JSON.stringify(withMsg) === JSON.stringify(MESSAGE_OFF_FAMILY),
         `#2926 the defs with a showMessage boolean are exactly the message-off family ${JSON.stringify(MESSAGE_OFF_FAMILY)} (got ${JSON.stringify(withMsg)}) — a new one joins the list and takes its default`);
@@ -22831,6 +22841,15 @@ arm: {
       }
       ok(msgBad.length === 0,
         `#2926 every field's message is OFF by default: the boolean, the prop and the built node (visible:false at every member) agree, and no doc says "shown by default"${msgBad.length ? ` — WRONG: ${msgBad.join(' | ')}` : ''}`);
+      // #5424 (owner decision, 2026-12-15): Textarea's message is drawn by its `footer` axis. It is off by default the
+      // same way: the axis leads with `none`, the value every member built before the axis lands on, which draws no
+      // message, and the prop defaults false.
+      const ta = componentDefs.find((x) => x.id === 'textarea')!;
+      const taSet = figmaAnatomySet(ta, { swapTarget: 'placeholder' });
+      const taNone = taSet.filter((p) => p.coord.footer === 'none');
+      ok((ta.variants as Record<string, string[]>).footer?.[0] === 'none' && ta.props.find((x) => x.name === 'showMessage')?.default === false
+        && taNone.length > 0 && taNone.every((p) => !findMsg(p.root)) && !ta.figmaProperties?.booleans?.showMessage,
+        `#2926 textarea's message is OFF by default through its footer (#5424): the axis leads with none (${String((ta.variants as Record<string, string[]>).footer?.[0])}), which draws no message on its ${taNone.length} members, showMessage defaults false, and no message switch remains`);
     }
 
     // (3) the boolean does NOT multiply the set — still status(4) × state(5) = 20 members.
@@ -26455,6 +26474,8 @@ arm: {
       // a shorter ladder, which is why the authored number is the right oracle and "one per declared
       // value" would have read this as a pass and button's real gap as one too.
       { def: switchRow, part: 'label', axes: { size: 2 } },
+      // #5435: the description is `body.xs` under both labels (12 under 12, floored; 12 under 14), so one style.
+      { def: switchRow, part: 'description', axes: { size: 1 } },
       // `tag` (2026-09-27) binds Button's three label rungs, so three sizes discriminate into three styles.
       { def: tag, part: 'label', axes: { size: 3 } },
       // NAVITEM (#4981 Q4): the label is regular, or the emphasis weight on the current item: one size, two styles across
@@ -28886,7 +28907,8 @@ arm: {
       const WANT_CARET = 'ABSOLUTE MIN/MIN where it sat in the flow, the placeholder at rest';
       for (const id of ['text-field', 'textarea']) {
         const plans = figmaAnatomySet(componentDefs.find((d) => d.id === id)!, { swapTarget: 'placeholder' });
-        const pick = (state: string) => plans.find((q) => q.size === 'medium' && q.coord.state === state && Object.entries(q.coord).every(([k, v]) => k === 'state' || k === 'size' || v === 'default'))!;
+        // Every other coordinate at its default: `default`, and Textarea's `footer` at `none` (#5424).
+        const pick = (state: string) => plans.find((q) => q.size === 'medium' && q.coord.state === state && Object.entries(q.coord).every(([k, v]) => k === 'state' || k === 'size' || v === 'default' || (k === 'footer' && v === 'none')))!;
         const focus = pick('focus-visible'), rest = pick('rest');
         const both = [rest, focus];
         // main's plan: the caret back in the flow, the reference position.
@@ -31213,7 +31235,9 @@ arm: {
       // on the SHIPPED payloads against the budget the test passed in: `js.length`, never the packer's `bytes`.
       {
         // The medium column only since #2266 (the set is 72 across three sizes): the 24 members this arm was sized on.
-        const taPlans = figmaAnatomySet(componentDefs.find((d) => d.id === 'textarea')!, { swapTarget: 'placeholder' }).filter((p) => p.size === 'medium');
+        // At `footer=both` since #5424: the members that draw the message and the counter, as every member built both
+        // (hidden) before the footer axis, so the payloads this arm was sized on.
+        const taPlans = figmaAnatomySet(componentDefs.find((d) => d.id === 'textarea')!, { swapTarget: 'placeholder' }).filter((p) => p.size === 'medium' && p.coord.footer === 'both');
         const taNames = JSON.stringify(taPlans.map(planComponentName));
         const over: string[] = [];
         const lost: number[] = [];
@@ -31800,7 +31824,7 @@ arm: {
         const FLOORS = new Map<ComponentDef, RegExp[]>([
           // #2292: each field's ROOT is built 320 wide (FIXED across) on both hosts, and the bordered control FILLS
           // it — FIXED along its row with the column's STRETCH (textarea's through `body`, which stretches too).
-          [textarea, [/\/messageRow HORIZONTAL p:FIXED c:AUTO align:STRETCH /, /\/messageCell VERTICAL p:AUTO c:FIXED align:INHERIT grow:1 /, /\/message undefined p:FIXED .*align:STRETCH /, /\/label undefined p:FIXED .*align:STRETCH /,
+          [textarea, [/\/body\/footer HORIZONTAL p:FIXED c:AUTO align:STRETCH /, /\/footer\/messageCell VERTICAL p:AUTO c:FIXED align:INHERIT grow:1 /, /\/message undefined p:FIXED .*align:STRETCH /, /\/label undefined p:FIXED .*align:STRETCH /,
             new RegExp(`^/[^/]+/[^/]+ VERTICAL p:AUTO c:FIXED .* w:${BUILD_W}$`), /\/body VERTICAL p:AUTO c:FIXED align:STRETCH /, /\/body\/control HORIZONTAL p:FIXED c:AUTO align:STRETCH /]],
           [checkboxGroup, [/\/row1 undefined p:FIXED .*align:STRETCH /, /\/label undefined p:FIXED .*align:STRETCH /]],
           // radio-group is checkbox-group's twin (#1475), so its row and label stretch the same way (#1757 re-review).
@@ -32431,7 +32455,8 @@ arm: {
             if (!fd) { wrong.push(`${id}: no def`); continue; }
             const members = figmaAnatomySet(fd, { swapTarget: 'placeholder' }).filter((p) => {
               const c = p.coord as Record<string, string>;
-              return focusStates.includes(c.state) && Object.entries(coord).every(([k, v]) => c[k] === v);
+              // Textarea at `footer=none` (#5424): the edge is the control's, the same at every footer value.
+              return focusStates.includes(c.state) && Object.entries(coord).every(([k, v]) => c[k] === v) && (c.footer ?? 'none') === 'none';
             });
             // The cell carries the code input's two statuses since Q-CC1 A (#3554); the Counter has no status axis.
             const statuses = id === 'counter' ? ['default'] : id === 'code-input-cell' ? ['default', 'error'] : Object.keys(ROLE);
@@ -39219,6 +39244,12 @@ arm: {
     // at once) inside a fixed square, so there is no wrapping block to float against.
     'step-item.marker':
       "the disc is a fixed square holding one short number, or a single glyph in its place (gated on status, never two at once), so centring places the only line in the middle of the disc.",
+    // #5435 (owner decision A, 2026-12-16): Switch.Row's root pairs its text column (the label, and the description
+    // under it) with the switch's line-box cell, centered and `space-between`, so the switch trails at fill width. The
+    // ONE row family exempt from Q?3 A: the owner chose the settings-row convention, the switch centered on the
+    // label and description together. Checkbox.Row and Radio.Row keep first-line alignment.
+    'switch-row.row':
+      "owner decision A on #5435: a settings row centers the trailing switch on its label and description together, and the root's space-between carries it to the trailing edge at fill width; the option rows, whose control leads, keep it on the first line.",
     'tag.labelCheck':
       "the tag's height is fixed at one line in Figma and its label is one line there, so the check mark (and, one row out, the leading icon) center against the only line; in code a wrapped label centers them on the label block, which is held for the owner (tag.ts notes.contested).",
   };
@@ -39230,8 +39261,12 @@ arm: {
     for (const [n, p] of Object.entries(ps)) {
       if (!p.layout || p.layout.direction !== 'row') continue;
       const kids = (p.children ?? []).map((c) => ps[c]).filter(Boolean);
-      if (!kids.some((k) => k.kind === 'text')) continue;
-      if (!kids.some((k) => k.kind !== 'text' && (k.size !== undefined || k.height !== undefined))) continue;
+      // A text COLUMN (a box holding only text, as a label with a description under it) is a text side too (#5435):
+      // a row pairing a control with one is the same pairing one level out.
+      const textSide = (k: (typeof kids)[number]) => k.kind === 'text'
+        || (k.kind === 'box' && (k.children ?? []).length > 0 && (k.children ?? []).every((c) => ps[c]?.kind === 'text'));
+      if (!kids.some(textSide)) continue;
+      if (!kids.some((k) => !textSide(k) && (k.size !== undefined || k.height !== undefined))) continue;
       pairedRows++;
       if (p.layout.align === 'center' && !CENTRE_OK[`${def.id}.${n}`]) centred.push(`${def.id}.${n}`);
     }
@@ -39273,6 +39308,9 @@ arm: {
       (ps[n].kind === 'box' && (ps[n].paintSlots ?? []).includes('fill'))
       || (ps[n].kind === 'nest' && (ps[n].nests ?? '').endsWith('-control')));
     ok(!!ctrlName, `#1201 ${def.id}: has a control part (an inline 'fill' box, or a nested '*-control' instance)`);
+    // NAMED EXCEPTION (#5435, owner decision A): Switch.Row's ROOT pairs the text column with the control cell and
+    // centers them (`space-between`, so a stretched row carries the switch to its trailing edge). The control still
+    // sits one level down, in its line-box cell, which is what this assertion holds.
     ok(!(rootRow.children ?? []).includes(ctrlName!),
       `#1201 ${def.id}: the control is NOT a direct child of the row — the row top-aligns and the control centres one level down (row children: [${(rootRow.children ?? []).join(', ')}])`);
     // Its wrapper: the part whose children include the control, height bound to the line-box, centred.
@@ -39291,6 +39329,15 @@ arm: {
     // construction), so a single line is centered in the floor and a wrapped label still holds line one.
     const pairName = Object.keys(ps).find((n) => (ps[n].children ?? []).includes(boxName ?? ''));
     const pair = pairName ? ps[pairName] : undefined;
+    if (def.id === 'switch-row') {
+      // #5435 (owner decision A, 2026-12-16): Switch.Row ONLY relaxes Q?3 A. Its root pairs `[textStack, controlCell]`,
+      // centers them and justifies `space-between`, so the switch centers on the label and description together and
+      // trails at fill width. The option rows below keep first-line alignment.
+      ok(pair === rootRow && pair?.layout?.align === 'center' && pair?.layout?.justify === 'space-between'
+        && JSON.stringify(rootRow.children) === JSON.stringify(['textStack', 'controlCell']),
+        `#1201 switch-row (#5435 exception): the ROOT pairs [textStack, controlCell], centered, space-between, so the switch trails at fill width and centers on the text ('${pairName}' align='${pair?.layout?.align}' justify='${pair?.layout?.justify}'; root children [${(rootRow.children ?? []).join(', ')}])`);
+      continue;
+    }
     ok(pair?.layout?.align === 'start' && (pair === rootRow || (rootRow.children ?? []).length === 1 && rootRow.children![0] === pairName),
       `#1201 ${def.id}: and the row pairing the control with its label stays top-aligned ('${pairName}' align='${pair?.layout?.align}'; root children [${(rootRow.children ?? []).join(', ')}]) — the centring lives in the box, never on the control-and-label row`);
     // #1226 step 2 / #1354 — THE NESTED CONTROL DOES NOT STRETCH TO THE LINE BOX. A nested instance in an
@@ -39498,8 +39545,11 @@ arm: {
             return x;
           };
           const ctl = v(find(row, 'control')?.bound?.width);
-          const want = xOf('controlCell') + ctl + GAP_PX[density][size];
-          if (!(ctl > 0 && Math.abs(xOf('description') - want) < 0.01 && Math.abs(xOf('label') - want) < 0.01))
+          // Switch.Row's label LEADS (#5435): its label and description start at the text column's own start, ahead of
+          // the control. The option rows' start one gap past it.
+          const want = id === 'switch-row' ? xOf('textStack') : xOf('controlCell') + ctl + GAP_PX[density][size];
+          // Switch.Row's track pins its height only (its width is the variant's), so only a leading control is measured.
+          if (!((id === 'switch-row' || ctl > 0) && Math.abs(xOf('description') - want) < 0.01 && Math.abs(xOf('label') - want) < 0.01))
             offStart.push(`${where}: description at ${xOf('description')}, label at ${xOf('label')} — want ${want} (a ${ctl}px control, then ${GAP_PX[density][size]})`);
         }
       }
@@ -39508,7 +39558,7 @@ arm: {
   ok(measured >= 8 * 3 * worlds.length && worlds.length >= 4, `#3173: every row, size and density measured in every corpus brand (${measured}, ${worlds.length} brands)`);
   ok(starts >= 6 * worlds.length, `#3173: the description start is measured on both option rows at every size (${starts})`);
   ok(offGap.length === 0, `#3173 gap: the control-to-label gap is 8/12/12 at comfortable, 6/8/8 compact, 12/16/16 spacious, in px, on all three rows in every corpus brand${offGap.length ? ` — OFF: ${offGap.slice(0, 4).join('; ')}` : ''}`);
-  ok(offStart.length === 0, `#3173 description start: the label and the description start one gap past the control${offStart.length ? ` — OFF: ${offStart.slice(0, 4).join('; ')}` : ''}`);
+  ok(offStart.length === 0, `#3173 description start: the label and the description start together, one gap past a leading control (at the row's start on Switch.Row, #5435)${offStart.length ? ` — OFF: ${offStart.slice(0, 4).join('; ')}` : ''}`);
 }
 
 // ---- #2894: THE OPTION ROWS LAND ON THE CONTROL-HEIGHT LADDER (owner decision Q539, A on every question) --------
@@ -39522,6 +39572,8 @@ arm: {
 //   comfortable 36/44/56 in every corpus brand; compact 29/36/44; spacious 44/56/68 (Switch.Row has no large).
 // Mutations: the row back to align:start → `… centered`; `minHeight` dropped from the row part → `… lands on the
 // ladder` (Figma 40 at medium, not 44); `content` centered → #1009 half-1 and #1201, by name.
+// NAMED EXCEPTION (#5435, owner decision A): Switch.Row's ROOT pairs its text column and control cell and centers
+// them, so the switch centers on a two-line text block rather than holding line one. Its arm says so by name below.
 {
   type PN = { name: string; type?: string; children: PN[]; bound?: Record<string, string>; counterAxisAlignItems?: string };
   const find = (n: PN, name: string): PN | undefined => (n.name === name ? n : n.children.map((c) => find(c, name)).find(Boolean));
@@ -39561,7 +39613,7 @@ arm: {
     }
   }
   ok(corpus.length >= 5 && rebuilt >= 4, `#2894: the corpus brands are present to measure (${corpus.length} emitted, ${rebuilt} rebuilt at compact and spacious from their design.md)`);
-  const offLadder: string[] = [], offCenter: string[] = [], offLine: string[] = [], offPad: string[] = [], offTarget: string[] = [];
+  const offLadder: string[] = [], offCenter: string[] = [], offLine: string[] = [], offSwitch: string[] = [], offPad: string[] = [], offTarget: string[] = [];
   let measured = 0;
   for (const def of rows) {
     for (const density of ['compact', 'comfortable', 'spacious'] as const) {
@@ -39590,7 +39642,8 @@ arm: {
             // Inside `content`: the cell and the label at the pairing row's alignment; line one's middle vs the cell's.
             const cellMid = place(pair?.counterAxisAlignItems, cellH, content) + cellH / 2;
             const lineOneMid = place(pair?.counterAxisAlignItems, textH, content) + inset + line / 2;
-            return { H, mid: top + content / 2, firstLine: Math.abs(cellMid - lineOneMid), padT, padB };
+            const textMid = place(pair?.counterAxisAlignItems, textH, content) + textH / 2;
+            return { H, mid: top + content / 2, firstLine: Math.abs(cellMid - lineOneMid), onText: Math.abs(cellMid - textMid), padT, padB };
           };
           // CODE: the def's own keys (`min-height`, `pad-y`), CSS's border-box min-height, the row's `align`.
           const code = (lines: number) => {
@@ -39605,7 +39658,12 @@ arm: {
           const at1 = `${def.id} ${w.brand} ${density} ${size}`;
           if (!(Math.abs(one.H - want) <= 0.5 && Math.abs(c1 - want) <= 0.5)) offLadder.push(`${at1}: Figma ${one.H.toFixed(1)} · code ${c1.toFixed(1)} (want ${want})`);
           if (Math.abs(one.mid - one.H / 2) > 0.5) offCenter.push(`${at1} (row ${row.counterAxisAlignItems}): content center ${one.mid.toFixed(2)} vs ${(one.H / 2).toFixed(2)}`);
-          if (!(pair && pair !== row && pair.counterAxisAlignItems === 'MIN' && one.firstLine <= 1 && two.firstLine <= 1 && two.H >= one.padT + inset + 2 * line + one.padB - 0.01 && Math.abs(code(2) - two.H) <= 0.5))
+          const grownOk = two.H >= one.padT + inset + 2 * line + one.padB - 0.01 && Math.abs(code(2) - two.H) <= 0.5;
+          if (def.id === 'switch-row') {
+            // #5435 (owner decision A): the root is the pair, centered; one line sits on the cell, two center on it.
+            if (!(pair === row && row.counterAxisAlignItems === 'CENTER' && one.firstLine <= 1 && two.onText <= 1 && grownOk))
+              offSwitch.push(`${at1} (pair ${pair?.name} ${pair?.counterAxisAlignItems}): cell off line one by ${one.firstLine.toFixed(2)}, off a two-line text's center by ${two.onText.toFixed(2)}; two-line Figma ${two.H.toFixed(1)} · code ${code(2).toFixed(1)}`);
+          } else if (!(pair && pair !== row && pair.counterAxisAlignItems === 'MIN' && one.firstLine <= 1 && two.firstLine <= 1 && grownOk))
             offLine.push(`${at1} (content ${pair?.name} ${pair?.counterAxisAlignItems}): cell off line one by ${two.firstLine.toFixed(2)} on two lines; two-line Figma ${two.H.toFixed(1)} · code ${code(2).toFixed(1)}`);
           if (density === 'comfortable' && !(row.bound?.paddingTop === PAD_STEP[size].replace('.', '/') && row.bound?.paddingBottom === PAD_STEP[size].replace('.', '/')))
             offPad.push(`${at1}: pad ${row.bound?.paddingTop}/${row.bound?.paddingBottom} (want ${PAD_STEP[size]})`);
@@ -39622,6 +39680,8 @@ arm: {
     `#2894 option rows: a single-line row's content is centered in its floor, within 0.5px${offCenter.length ? ` — OFF: ${offCenter.slice(0, 6).join('; ')}` : ''}`);
   ok(offLine.length === 0,
     `#2894 option rows: inside a top-aligned \`content\` box, the control stays on line one of a one- and a two-line label (within 1px), and a wrapped row grows by its padding, Figma and code agreeing${offLine.length ? ` — OFF: ${offLine.slice(0, 6).join('; ')}` : ''}`);
+  ok(offSwitch.length === 0,
+    `#2894 switch-row (#5435 exception to Q?3 A): the root centers the text and the control cell, so the control sits on a one-line label and on the center of a two-line text, and a wrapped row grows by its padding, Figma and code agreeing${offSwitch.length ? ` — OFF: ${offSwitch.slice(0, 6).join('; ')}` : ''}`);
   ok(offPad.length === 0,
     `#2894 option rows: the block padding is the per-size minimum, space.075/100/150, top and bottom at comfortable${offPad.length ? ` — OFF: ${offPad.slice(0, 6).join('; ')}` : ''}`);
   ok(offTarget.length === 0,
@@ -44597,6 +44657,9 @@ arm: {
     'divider.labeled': { prop: 'label', map: { undefined: 'false' }, reason: 'a divider is labeled by setting `label`; with no label it is the plain rule' },
     // #4110: code has no type prop. With no `src` the chain shows the initials of the required `name`, the first member.
     'avatar.type': { prop: 'src', map: { undefined: 'initials' }, reason: 'with no photo, an avatar shows the initials of its required name; the image and the glyph follow from src and name at run time' },
+    // #5424 (owner decision, 2026-12-15): the footer is the Figma projection of `showMessage` and `showCount`, both off by
+    // default, and with both off nothing shows under the box.
+    'textarea.footer': { prop: 'showMessage', map: { undefined: 'none', false: 'none' }, reason: 'the footer projects showMessage and showCount, both off by default, so nothing shows under the box: none' },
     'breadcrumbs.path': { prop: 'responsive', map: { undefined: 'full', false: 'full', true: 'full' }, reason: 'Breadcrumbs renders the trail by default; `responsive` only swaps in the parent link below 480px' },
   };
   // NO RECORDED EXCEPTIONS (#2752, owner decisions Q1 B and Q2 A, 2026-10-16): every size ladder leads with medium and
@@ -47569,8 +47632,10 @@ arm: {
         bad.push(`${planComponentName(p)}: ${JSON.stringify({ target: label?.nestTarget, variant: label?.nestVariant, member })}`);
       else if (want.state === 'disabled') dimmed++;
     }
-    ok(plans.length === 84 && dimmed === 12 && bad.length === 0,
-      `#2738 ${id} label-dims: the nested FieldLabel is at state=disabled on the 12 disabled members and at state=rest on the other 72, read-only included, and each coordinate resolves to one FieldLabel member (${plans.length} members, ${dimmed} dimmed)${bad.length ? ` — WRONG on ${bad.length}: ${bad.slice(0, 2).join(' | ')}` : ''}`);
+    // Textarea's × its four `footer` values since #5424.
+    const k = id === 'textarea' ? 4 : 1;
+    ok(plans.length === 84 * k && dimmed === 12 * k && bad.length === 0,
+      `#2738 ${id} label-dims: the nested FieldLabel is at state=disabled on the ${12 * k} disabled members and at state=rest on the other ${72 * k}, read-only included, and each coordinate resolves to one FieldLabel member (${plans.length} members, ${dimmed} dimmed)${bad.length ? ` — WRONG on ${bad.length}: ${bad.slice(0, 2).join(' | ')}` : ''}`);
     const limit = codeOnlyText(def.anatomy!.codeOnly).filter((e) => /LABEL's disabled dimming/i.test(e));
     ok(limit.length === 0, `#2738 ${id} codeOnly: no entry records the label's disabled dimming as a projection limit (found ${JSON.stringify(limit)})`);
   }

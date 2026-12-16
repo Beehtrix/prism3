@@ -1655,6 +1655,8 @@
     },
     "members": 4,
     "properties": {
+      "description": "BOOLEAN",
+      "description text": "TEXT",
       "label": "TEXT"
     }
   },
@@ -1782,6 +1784,12 @@
   },
   "textarea": {
     "axes": {
+      "footer": [
+        "both",
+        "count",
+        "message",
+        "none"
+      ],
       "size": [
         "large",
         "medium",
@@ -1803,11 +1811,9 @@
         "warning"
       ]
     },
-    "members": 84,
+    "members": 336,
     "properties": {
-      "character count": "BOOLEAN",
       "count": "TEXT",
-      "message": "BOOLEAN",
       "placeholder": "TEXT",
       "resize handle": "BOOLEAN",
       "value": "TEXT"
