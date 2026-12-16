@@ -40,7 +40,7 @@ On `↳ File Components`, setup builds the components the plugin draws page furn
 | Component | What it is for |
 |---|---|
 | `_Section-header`, `_Headings` | The header at the top of each component page. <!-- src: apps/plugin/src/file-components.ts@"export const SECTION_HEADER_SET".."export const HEADINGS_SET" --> |
-| `_Label`, `_inverse-backdrop`, `_scrim-backdrop` | The labels and backdrops placed beside a component set on the canvas. The scrim is the modal backdrop drawn behind the centered and bottom-sheet Dialog examples. <!-- src: apps/plugin/src/furniture-templates.ts@"export const LABEL_SET".."const SCRIM_SIZE: [number" --> |
+| `_Label`, `_inverse-backdrop` | The labels and backdrops placed beside a component set on the canvas. <!-- src: apps/plugin/src/furniture-templates.ts@"export const LABEL_SET".."export const BACKDROP_VARIABLE" --> The modal backdrop behind the Dialog examples is the Scrim component, which you build like any other. <!-- src: apps/plugin/src/canvas-furniture.ts@"export const SCRIM_DEF = 'scrim';" --> |
 | `_Doc-block` | The blocks a usage panel is drawn from. <!-- src: apps/plugin/src/doc-block.ts@"export const DOC_BLOCK_SET" --> It is assembled from the file's own Badge, Tag, List Item and Divider sets and the theme, so setup builds it only once all four sets and the theme are in the file. Until then the result says what is missing. <!-- src: apps/plugin/src/doc-block.ts@"for (const [k, p] of".."if (out.missing.length"#ef13b52f --> |
 | `_style-guide-swatches`, `_style-guide-text-cells`, `_style-guide-spacing-cells` | The cells [Build style guides](style-guides.md) draws its tables from. <!-- src: apps/plugin/src/style-guide-cells.ts@"export const SWATCH_SET".."export const SPACING_CELL_SET" --> |
 

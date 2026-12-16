@@ -92,7 +92,9 @@ export const scrim: ComponentDef = {
   },
 
   figmaProperties: {
-    // No axes: one member. No `stateAxis`, no `slotAxes`, no `swaps`, no `texts`.
+    // No axes: ONE STANDALONE COMPONENT named `scrim`, with no component set (owner decision Q5436.6 A). Its sets'
+    // siblings are named by id too (`veil`). No `stateAxis`, no `slotAxes`, no `swaps`, no `texts`.
+    emitAsComponents: true,
     variantAxes: [],
     // Considered, and none survive — a backdrop has one fill and no togglable node.
     booleans: {},

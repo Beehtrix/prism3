@@ -44,7 +44,7 @@
 import { failureDetail } from './apply-summary';
 import { planSetLayout, CANVAS_FURNITURE, type AnatomyPlan } from '@prism3/engine/components';
 import { isTemplateSet } from './file-components';
-import { LABEL_SET, BACKDROP_COMPONENT, SCRIM_COMPONENT, SCRIM_BACKDROP, BRACKET_PROPERTY, labelVariant, bindBackdrop } from './furniture-templates';
+import { LABEL_SET, BACKDROP_COMPONENT, BRACKET_PROPERTY, labelVariant, bindBackdrop } from './furniture-templates';
 import type { BackdropVariables } from './furniture-templates';
 import { NS } from './persist-figma';
 import { STAMP_KEY, placeNewSet, pageBox, reachOf } from './write-components';
@@ -68,10 +68,14 @@ export const LEVEL_GAP = 8;
 export const BACKDROP_PAD = 12;
 /** How many outer row axes are labeled (Q171.1: "the outer two or three"). The inverse bracket is extra. */
 export const ROW_LABEL_DEPTH = 3;
+/** THE SCRIM BEHIND A DIALOG EXAMPLE (#5436, owner decision 1 on the Scrim wireframe): the Scrim component, built from
+ *  its def and named by its id like every Prism3 component, in place of the retired `_scrim-backdrop` template. Its fill
+ *  is the def's binding, `color/scrim/default`, so the furniture binds nothing itself. */
+export const SCRIM_DEF = 'scrim';
 
 /**
  * THE SCRIM BEHIND EACH EXAMPLE (#2609, owner decisions Q303.2 A and Q303.3 A). A Dialog is the panel alone; the
- * modal backdrop, `color.scrim.default`, is drawn here, one `_scrim-backdrop` instance behind each member, keyed by
+ * modal backdrop, `color.scrim.default`, is drawn here, one Scrim instance (`SCRIM_DEF`, #5436) behind each member, keyed by
  * the def's placement value. Each entry is how far the scrim reaches past the member on each side, `[top, right,
  * bottom, left]` in px: a centered panel floats with scrim all round; a bottom sheet sits on the screen's bottom edge
  * at its full width, so the scrim shows above it only; an end panel (#2877) sits on the screen's end edge at its full
@@ -249,6 +253,7 @@ export interface XNode {
   layoutSizingHorizontal?: unknown;
   layoutSizingVertical?: unknown;
   resize?(w: number, h: number): void;
+  setBoundVariable?(field: 'width' | 'height', variable: null): void;
   findOne?(predicate: (n: XNode) => boolean): XNode | null;
   createInstance?(): XNode;
   remove?(): void;
@@ -292,8 +297,6 @@ export interface FurnitureOutcome {
   fontMisses: string[];
   /** `bound` when this run bound the backdrop template to the inverse ground; `no-variable` before a theme. */
   backdropBinding?: 'bound' | 'kept' | 'no-variable';
-  /** The same for the scrim template and `color/scrim/default` (#2609). */
-  scrimBinding?: 'bound' | 'kept' | 'no-variable';
   /** The usage panel beside the set (#846, `doc-panel.ts`); its missing `_Doc-block` is in `missing`. */
   panel?: PanelOutcome;
 }
@@ -538,7 +541,7 @@ export const furnitureDue = (api: Pick<FurnitureApi, 'root'>, set: XNode, layout
   const rows = left?.createInstance ? plan.rows : [];
   const boxes = [
     ...(plan.backdrops.length && pick('COMPONENT', BACKDROP_COMPONENT)?.createInstance ? plan.backdrops : []),
-    ...(plan.scrims.length && pick('COMPONENT', SCRIM_COMPONENT)?.createInstance ? plan.scrims : []),
+    ...(plan.scrims.length && pick('COMPONENT', SCRIM_DEF)?.createInstance ? plan.scrims : []),
   ];
   // Every instance of this def's furniture on the parent: what the draw clears first (`clearFurniture`).
   const drawn = (parent.children as readonly XNode[]).filter((c) => !c.removed && readTag(c)?.def === defId);
@@ -696,17 +699,20 @@ export const drawFurniture = async (
     }
   }
 
-  // THE SCRIMS (#2609), behind the set like the inverse backdrop, one per member that has one.
+  // THE SCRIMS (#2609), behind the set like the inverse backdrop, one per member that has one: Scrim instances since #5436.
+  // The Scrim's own size is bound to its nominal 720px square (`container/narrow`), and an instance inherits that
+  // binding, so each instance's width and height are unbound before it takes the reach the plan gives it.
   if (plan.scrims.length) {
-    const scrim = pick('COMPONENT', SCRIM_COMPONENT);
-    if (!scrim) out.missing = [...(out.missing ?? []), SCRIM_COMPONENT];
-    else if (!scrim.createInstance) out.skipped.push(`No scrim backdrop for ${defId}: ${SCRIM_COMPONENT} cannot be instanced`);
+    const scrim = pick('COMPONENT', SCRIM_DEF);
+    if (!scrim) out.missing = [...(out.missing ?? []), SCRIM_DEF];
+    else if (!scrim.createInstance) out.skipped.push(`No scrim for ${defId}: the ${SCRIM_DEF} component cannot be instanced`);
     else {
-      out.scrimBinding = await bindBackdrop(api.variables, scrim, SCRIM_BACKDROP);
       for (const b of plan.scrims) {
         const inst = scrim.createInstance();
         const at = (parent.children as readonly unknown[]).indexOf(set);
         parent.insertChild(at < 0 ? 0 : at, inst);
+        inst.setBoundVariable?.('width', null);
+        inst.setBoundVariable?.('height', null);
         inst.resize?.(b.width, b.height);
         inst.x = b.x;
         inst.y = b.y;
@@ -836,9 +842,10 @@ export const withPanel = (f: FurnitureOutcome, p: PanelOutcome): FurnitureOutcom
   return f;
 };
 
-/** The templates whose absence makes a run a warning (Q284.3 A): the canvas labels and both backdrops. `_Doc-block` is
- *  not one: since #3467 (Q2 A) a missing usage-panel template is a note (`docBlockNotes`). */
-const WARN_TEMPLATES = [LABEL_SET, BACKDROP_COMPONENT, SCRIM_COMPONENT] as const;
+/** The templates whose absence makes a run a warning (Q284.3 A): the canvas labels, the inverse backdrop and the Scrim
+ *  component (#5436). `_Doc-block` is not one: since #3467 (Q2 A) a missing usage-panel template is a note
+ *  (`docBlockNotes`). */
+const WARN_TEMPLATES = [LABEL_SET, BACKDROP_COMPONENT, SCRIM_DEF] as const;
 /** The templates `o` lacked that make the run a warning. */
 const warnMissingOf = (o: FurnitureOutcome): string[] => (o.missing ?? []).filter((t) => (WARN_TEMPLATES as readonly string[]).includes(t));
 
@@ -848,11 +855,14 @@ const warnMissingOf = (o: FurnitureOutcome): string[] => (o.missing ?? []).filte
  * `_Doc-block` has its own line since #3467 (`docBlockLine`).
  */
 export const templatesLine = (outcomes: readonly FurnitureOutcome[], action: 'build' | 'update'): string => {
-  const missing = WARN_TEMPLATES.filter((t) => outcomes.some((o) => o.missing?.includes(t)));
-  if (!missing.length) return '';
-  const what = missing.map((t) => (t === LABEL_SET ? 'canvas labels' : t === SCRIM_COMPONENT ? 'scrim backdrops' : 'inverse backdrops')).join(' or ');
-  const names = missing.join(' or ');
-  return `No ${what} drawn: this file has no ${names} component. Run Set up file, then ${action === 'build' ? 'build again' : 'run Update file again'}`;
+  const lacks = (t: string): boolean => outcomes.some((o) => o.missing?.includes(t));
+  const again = action === 'build' ? 'build again' : 'run Update file again';
+  const missing = WARN_TEMPLATES.filter((t) => t !== SCRIM_DEF && lacks(t));
+  const what = missing.map((t) => (t === LABEL_SET ? 'canvas labels' : 'inverse backdrops')).join(' or ');
+  const setUp = missing.length ? `No ${what} drawn: this file has no ${missing.join(' or ')} component. Run Set up file, then ${again}` : '';
+  // THE SCRIM IS A COMPONENT, NOT A SET-UP TEMPLATE (#5436): the fix is to build it. DRAFT (#5436), held for the owner.
+  const scrim = lacks(SCRIM_DEF) ? `No scrims drawn: this file has no Scrim component. Build Scrim, then ${again}` : '';
+  return [setUp, scrim].filter(Boolean).join('. ');
 };
 
 /** What the file holds of what `_Doc-block` is built from (#3467 Q5 A): whether the theme is in the file, and the def
@@ -895,7 +905,6 @@ export const furnitureItems = (outcomes: readonly FurnitureOutcome[], action: 'b
     parts.push(...o.skipped);
     if (o.fontMisses.length) parts.push(`Some canvas labels for ${o.def} kept their placeholder text (${[...new Set(o.fontMisses)].join('; ')})`);
     if (o.backdropBinding === 'no-variable') parts.push(`The inverse backdrop for ${o.def} is not bound yet: run Update file with Theme ticked, then build again`);
-    if (o.scrimBinding === 'no-variable') parts.push(`The scrim backdrop for ${o.def} is not bound yet: run Update file with Theme ticked, then build again`);
     parts.push(...panelItems(o.panel));
   }
   parts.push(...templateItems(outcomes.map((o) => o.panel)));   // #5270: the shared template, once for the run
