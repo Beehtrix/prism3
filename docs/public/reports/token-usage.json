@@ -4654,6 +4654,7 @@
         },
         "switch-row": {
           "keys": [
+            "disabled.indicator",
             "disabled.label"
           ],
           "parts": {}
@@ -18566,6 +18567,17 @@
             }
           }
         },
+        "switch-row": {
+          "keys": [
+            "indicator"
+          ],
+          "parts": {
+            "description": {
+              "members": 4,
+              "where": {}
+            }
+          }
+        },
         "text-field": {
           "keys": [
             "label.empty",
@@ -27720,6 +27732,17 @@
             }
           }
         },
+        "switch-row": {
+          "keys": [
+            "description-gap"
+          ],
+          "parts": {
+            "textStack": {
+              "members": 4,
+              "where": {}
+            }
+          }
+        },
         "tag": {
           "keys": [
             "size.large.dismissible.gap",
@@ -28822,21 +28845,9 @@
             "size.small.gap"
           ],
           "parts": {
-            "content": {
-              "members": 2,
-              "where": {
-                "size": [
-                  "small"
-                ]
-              }
-            },
             "row": {
-              "members": 2,
-              "where": {
-                "size": [
-                  "medium"
-                ]
-              }
+              "members": 4,
+              "where": {}
             }
           }
         },
@@ -29363,7 +29374,7 @@
             "size.medium.gap"
           ],
           "parts": {
-            "content": {
+            "row": {
               "members": 2,
               "where": {
                 "size": [
@@ -32383,9 +32394,15 @@
         },
         "switch-row": {
           "keys": [
+            "description.medium.text",
+            "description.small.text",
             "size.small.text"
           ],
           "parts": {
+            "description": {
+              "members": 4,
+              "where": {}
+            },
             "label": {
               "members": 2,
               "where": {
@@ -37600,11 +37617,13 @@
       "tokens": [
         "color.disabled.text",
         "color.text.primary",
+        "color.text.secondary",
         "control.size.md.track",
         "control.size.sm.track",
         "size.md.height",
         "size.sm.height",
         "space.0",
+        "space.050",
         "space.075",
         "space.100",
         "space.150",
