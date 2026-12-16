@@ -2454,6 +2454,29 @@ ok(dirty.length === 0, `every def round-trips: what the plan declares is what th
 }
 
 
+// ── #5436: A DEF WITH NO AXES, BUILT — HOST-TRUTH ───────────────────────────────────────────────────
+// Scrim (Q5436.6 A) is one standalone component named for its def, with no set and no `/<value>`: its one plan has an
+// empty coordinate. Read on what the executor left: one COMPONENT named `scrim`, its fill bound to color/scrim/default,
+// its width and height bound to container/narrow. Mutation: `standaloneComponentName` returning `${defId}/${value}` for
+// an empty value → `#5436 scrim: builds one standalone component`, by name.
+{
+  const def = componentDefs.find((d) => d.id === 'scrim')!;
+  const plans = figmaAnatomySet(def, { swapTarget: SWAP_TARGET });
+  const page: Page = { children: [] };
+  const shim = makeShim({ ...fullFor(plans), page });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- structural: the shim satisfies ComponentsApi
+  const res = await applyComponentPlan(plans, shim as any, { emitAsComponents: true });
+  const kinds = page.children.map((c) => `${(c as { type?: string }).type}:${(c as { name?: string }).name}`);
+  ok(res.misses.length === 0 && JSON.stringify(kinds) === JSON.stringify(['COMPONENT:scrim']),
+    `#5436 scrim: builds one standalone component named scrim, with no set (${kinds.join(', ')}${res.misses.length ? `; misses: ${res.misses.slice(0, 3).join(' | ')}` : ''})`);
+  type B = { fills?: { boundVariables?: { color?: { id?: string } } }[]; boundVariables?: Record<string, { id?: string }> };
+  const c = page.children[0] as unknown as B;
+  const vars = await (shim as { variables: { getLocalVariablesAsync: () => Promise<{ id: string; name: string }[]> } }).variables.getLocalVariablesAsync();
+  const idOf = (n: string) => vars.find((x) => x.name.endsWith(n))?.id;
+  ok(!!c && c.fills?.[0]?.boundVariables?.color?.id === idOf('color/scrim/default') && c.boundVariables?.width?.id === idOf('container/narrow') && c.boundVariables?.height?.id === idOf('container/narrow'),
+    `#5436 scrim: its fill binds color/scrim/default and its width and height bind container/narrow (${JSON.stringify({ fill: c?.fills?.[0]?.boundVariables, bound: c?.boundVariables })})`);
+}
+
 // ── #1670: THE SPINNER, BUILT AND READ BACK — HOST-TRUTH ─────────────────────────────────────────────
 // The owner's spec, checked on what the executor LEFT on the nodes rather than on the plan: four standalone
 // `spinner/<size>` components, each holding a track and an arc; the track at 20% LAYER opacity (the one

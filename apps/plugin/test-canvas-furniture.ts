@@ -192,8 +192,9 @@ const fakeTemplates = (o: { labels?: boolean; backdrop?: boolean; scrim?: boolea
     ],
   };
   const backdrop = { type: 'COMPONENT', name: '_inverse-backdrop', fills: [{ type: 'SOLID', color: { r: 0.5, g: 0.5, b: 0.5 }, boundVariables: { color: { id: 'V:bound' } } }], createInstance: backdropInstance };
-  // The scrim template (#2609), already bound, as a file set up after a theme holds it.
-  const scrim = { type: 'COMPONENT', name: '_scrim-backdrop', fills: [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 }, opacity: 0.4, boundVariables: { color: { id: 'V:scrim' } } }], createInstance: backdropInstance };
+  // The Scrim component (#5436, in place of the retired `_scrim-backdrop` template), already bound, as a file that built
+  // Scrim holds it: a standalone component named for its def, with no set.
+  const scrim = { type: 'COMPONENT', name: 'scrim', fills: [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 }, opacity: 0.4, boundVariables: { color: { id: 'V:scrim' } } }], createInstance: backdropInstance };
   const api: FurnitureApi = {
     root: { findAllWithCriteria: () => [...(o.labels === false ? [] : [labelSet]), ...(o.backdrop === false ? [] : [backdrop]), ...(o.scrim === false ? [] : [scrim])] },
     loadFontAsync: async () => {},
@@ -1012,28 +1013,37 @@ section('scrim — Dialog: the backdrop is furniture behind each center, bottom 
   const fullBoxes = members.filter((m) => valuesOf(String(m.name)).placement === 'full').map((m) => boxOf(set, m));
   ok(fullBoxes.length === 4 && !scrims.some((n) => fullBoxes.some((b) => Number(n.x) < b.x + b.w && Number(n.x) + Number(n.width) > b.x && Number(n.y) < b.y + b.h && Number(n.y) + Number(n.height) > b.y)),
     'scrim/full: no scrim reaches a full-screen member');
-  // A FILE WITHOUT THE TEMPLATE: nothing drawn, the template named once in the run's line.
+  // A FILE WITHOUT SCRIM (#5436): nothing drawn, and the line names Scrim as a component to build, not Set up file.
   const { plans: p2, set: s2 } = await buildOnPage('dialog');
   const miss = await drawFurniture(fakeTemplates({ scrim: false }), s2, furnitureLayout(p2), 'dialog');
-  ok(miss.scrims === 0 && JSON.stringify(miss.missing) === JSON.stringify(['_scrim-backdrop'])
-    && furnitureItems([miss], 'build')[0] === 'No scrim backdrops drawn: this file has no _scrim-backdrop component. Run Set up file, then build again',
-    `scrim/missing: no template, no scrim, and the run says so once (${JSON.stringify(miss.missing)}, "${furnitureItems([miss], 'build')[0]}")`);
+  ok(miss.scrims === 0 && JSON.stringify(miss.missing) === JSON.stringify(['scrim'])
+    && furnitureItems([miss], 'build')[0] === 'No scrims drawn: this file has no Scrim component. Build Scrim, then build again',
+    `scrim/missing: no Scrim, no scrim drawn, and the run says so once (${JSON.stringify(miss.missing)}, "${furnitureItems([miss], 'build')[0]}")`);
+  // A FILE THAT KEEPS ONLY THE RETIRED TEMPLATE (#5436): `_scrim-backdrop` is not Scrim, so nothing is drawn from it.
+  const legacy = fakeTemplates({ scrim: false });
+  const legacyRoot = legacy.root as { findAllWithCriteria: (c: unknown) => unknown[] };
+  const old = { type: 'COMPONENT', name: '_scrim-backdrop', fills: [], createInstance: backdropInstance };
+  const withOld: FurnitureApi = { ...legacy, root: { findAllWithCriteria: (c: unknown) => [...legacyRoot.findAllWithCriteria(c), old] } };
+  const { plans: p3, set: s3 } = await buildOnPage('dialog');
+  const kept = await drawFurniture(withOld, s3, furnitureLayout(p3), 'dialog');
+  ok(kept.scrims === 0 && JSON.stringify(kept.missing) === JSON.stringify(['scrim']),
+    `scrim/retired: a file holding only _scrim-backdrop draws no scrim from it and asks for Scrim (${kept.scrims}, ${JSON.stringify(kept.missing)})`);
 }
 
 /* ── rollout: furniture on every def that builds a set (#2502, owner decision Q212 A) ──────────────────────── */
 section('rollout — every def that builds a set: drawn, converged, and clear of its neighbors');
 {
   // THE SWITCH COVERS EVERY SET. The oracle is the def registry, never the engine's list: every def with Figma
-  // properties builds a set, except the three that build single components (`emitAsComponents`), which have no grid:
-  // Icon, Provider logo (#2343) and Spinner.
+  // properties builds a set, except the four that build single components (`emitAsComponents`), which have no grid:
+  // Icon, Provider logo (#2343), Spinner and Scrim (#5436, one component with no axes).
   // A SET OF ONE MEMBER HAS NO GRID (#4008): Popover, Menu and Menu.Group each build one member, so there is no row or column to label and each
   // takes no furniture. Named here, never derived, so a second one-member set fails by name: the baseline records it with one
   // member, and `rollout/switch` names it as a one-member set missing from this list (#4510).
   // PageNav joins (#4981): its size went with Link's bar, so it builds one member at its one-value `orientation`.
   const ONE_MEMBER = ['popover', 'menu', 'menu-group', 'page-nav'];
-  const SINGLE = ['icon', 'provider-logo', 'spinner'];
+  const SINGLE = ['icon', 'provider-logo', 'scrim', 'spinner'];
   const withSet = componentDefs.filter((d) => d.figmaProperties && !d.figmaProperties.emitAsComponents && !ONE_MEMBER.includes(d.id)).map((d) => d.id);
-  const single = componentDefs.filter((d) => d.figmaProperties?.emitAsComponents).map((d) => d.id);
+  const single = componentDefs.filter((d) => d.figmaProperties?.emitAsComponents).map((d) => d.id).sort();
   // WHICH SETS, BY NAME, NOT HOW MANY (#4510). This held `withSet.length === <n>`, a count every new set raised by
   // hand. Two PRs that each added a set each wrote n+1, git merged the identical lines, and the merged tree held n+2:
   // #4260 went 60 → 61 on both sides when 62 was true, and only the merge queue's full run caught it. The expected
@@ -1705,8 +1715,8 @@ section('templates — the three file components, against the Q171 spec and #260
     },
   } as unknown as TemplatesApi;
   const r = await ensureFurnitureTemplates(api, page);
-  ok(JSON.stringify(r.built) === JSON.stringify(['_Label', '_inverse-backdrop', '_scrim-backdrop']) && r.present.length === 0,
-    `templates/built: a page holding only _section-header gets all three (${JSON.stringify(r)})`);
+  ok(JSON.stringify(r.built) === JSON.stringify(['_Label', '_inverse-backdrop']) && r.present.length === 0,
+    `templates/built: a page holding only _section-header gets both, and no _scrim-backdrop, which Scrim replaced (#5436) (${JSON.stringify(r)})`);
   const set = page.children.find((n) => n.name === '_Label')!;
   ok(JSON.stringify(set.children.map((c) => c.name)) === JSON.stringify([
     'Text=Top, surface=default', 'Text=Top, surface=inverse', 'Text=Left, surface=default', 'Text=Left, surface=inverse',
@@ -1740,14 +1750,11 @@ section('templates — the three file components, against the Q171 spec and #260
   ok(bd.type === 'COMPONENT' && fill.boundVariables?.color?.id === 'V:9' && r.backdropBinding === 'bound' && bd.cornerRadius === 8,
     `templates/backdrop: a component, its fill bound to color/inverse/background/primary, radius 8 (${JSON.stringify(fill.boundVariables)}, ${r.backdropBinding})`);
   ok(Number(set.x) === 2760 && Number(bd.x) > Number(set.x), `templates/placed: right of what the page held, 160 clear (${set.x}, ${bd.x})`);
-  // THE SCRIM TEMPLATE (#2609): a square component whose fill binds color/scrim/default, black at 40% until then.
-  const sc = page.children.find((n) => n.name === '_scrim-backdrop')!;
-  const sfill = (sc.fills as { opacity?: number; color: { r: number; g: number; b: number }; boundVariables?: { color?: { id: string } } }[])[0];
-  ok(sc.type === 'COMPONENT' && sfill.boundVariables?.color?.id === 'V:7' && r.scrimBinding === 'bound' && sc.cornerRadius === 0
-    && sfill.opacity === 0.4 && sfill.color.r === 0 && sfill.color.g === 0 && sfill.color.b === 0,
-    `templates/scrim: a component, its fill bound to color/scrim/default over black at 40%, square (${JSON.stringify(sfill)}, ${r.scrimBinding})`);
+  // THE SCRIM TEMPLATE IS RETIRED (#5436): Set up file builds no `_scrim-backdrop`, and nothing on the page is named so.
+  ok(!page.children.some((n) => n.name === '_scrim-backdrop') && !('scrimBinding' in r),
+    `templates/no scrim: Set up file builds no _scrim-backdrop and reports no scrim binding (${JSON.stringify(page.children.map((n) => n.name))})`);
   const again = await ensureFurnitureTemplates(api, page);
-  ok(again.built.length === 0 && JSON.stringify(again.present) === JSON.stringify(['_Label', '_inverse-backdrop', '_scrim-backdrop']), `templates/idempotent: a second run builds nothing (${JSON.stringify(again)})`);
+  ok(again.built.length === 0 && JSON.stringify(again.present) === JSON.stringify(['_Label', '_inverse-backdrop']), `templates/idempotent: a second run builds nothing (${JSON.stringify(again)})`);
 }
 
 console.log(`${failed ? `\n❌ ${failed} failed` : '\n✅ canvas furniture: all checks passed'} — ${executed} assertions executed`);
