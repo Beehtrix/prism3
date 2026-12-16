@@ -73,24 +73,27 @@
  * `resize` defaults to `vertical`. A `resize-grip` glyph pinned into the control's bottom-right corner
  * (`corner`, out of the flow so the value text keeps its width), at the smallest icon rung in the muted icon
  * role, behind a `resize handle` boolean that is ON by default. Decorative: in code it is the browser's own.
- * (d) The counter IS drawn, OFF by default like `showCount`: a caption trailing in the message row, behind a
- * `character count` boolean. The row is this def's own box around the nested FieldMessage, so field-message,
- * text-field and select project byte-identically. The row's height is the message's (a caption beside a
- * caption), so the counter moves no footprint either way.
+ * (d) The counter IS drawn, OFF by default like `showCount`: a caption trailing at the field's end edge. Its cell
+ * is this def's own box, so field-message, text-field and select project byte-identically. In code and in Figma it
+ * shares one line with the message, the message at the start and the counter at the end.
  *
- * ── THE MESSAGE AND THE COUNTER ARE INDEPENDENT (the owner's answer 2, 2026-09-25) ───────────────────────
+ * ── THE FOOTER: ONE VARIANT PROPERTY (owner decision, 2026-12-15, #5424 reading 1) ─────────────────────
  *
- * Designers need message only, counter only, both, or neither, with no stray empty row or gap, and a Figma
- * boolean toggles ONE layer. Two host facts decide the construction: a column's gap still applies before a
- * visible child that is empty, and a hidden child takes no cell and no gap. So each switch toggles a CELL that
- * carries its own space above it (`paddingTop: 'root-gap'`), and the control and the row sit in a gap-0 column
- * (`body`): with both cells off the row is empty, and nothing is left above it. The counter's cell GROWS across
- * the row and justifies the caption to the end, so the counter trails with the message on or off (a
- * `space-between` row puts a lone child at the start). No third switch: the owner's fallback (a `footer`
- * switch holding the two) would still leave a stray gap with the footer on and both inside it off.
+ * Designers need message only, counter only, both, or neither (the owner's answer 2, 2026-09-25), with no stray
+ * empty band. Two switches could not give that on the host: an auto-layout frame whose children are all hidden
+ * keeps the size it had (#5424, measured by the owner on a real file), so a row holding the two switched cells
+ * kept a 24px band with both off, and dropping the row stacked the counter under the message, which the owner
+ * rejected. So Figma has one `footer` variant axis instead, `none | message | count | both`, and each value is
+ * drawn exactly: nothing is hidden. `none` builds no footer; `message` and `count` build the footer row with
+ * that one cell; `both` builds it with the message at the start and the counter at the end, on one line under
+ * the box, as code draws it and as the KB brief places it (`components/textarea.md` §2). The footer row carries
+ * the stack gap above it (`paddingTop`), so `none` ends at the control. `none` is first: the code default (both
+ * props off), and where an update lands every member built before the axis. In code there is no `footer` prop:
+ * `showMessage` and `showCount` are the API, and the axis is their authoring projection (Divider's `labeled`).
  */
 import { ComponentDef } from '../component-schema';
 import { fieldEdgeWidths, FOCUS_EDGE_DEFAULT_NOTE, FOCUS_EDGE_STATUS_NOTE } from './text-field';
+import { TILE_GLYPHS } from '../tile-glyphs';
 
 export const textarea: ComponentDef = {
   id: 'textarea',
@@ -98,6 +101,7 @@ export const textarea: ComponentDef = {
   aliases: ['text-area', 'multiline-input', 'multiline-text-field', 'textbox', 'comment-box'],
   category: 'form',
   status: 'draft',
+  tileGlyph: TILE_GLYPHS['textarea'],
   inherits: 'text-field',
   summary: 'Multi-line text field: label, input area, and helper or validation message.',
   description:
@@ -114,7 +118,7 @@ export const textarea: ComponentDef = {
   // (`test.ts` pins the field family's shared validation contract — text-field, textarea and select
   // carry the same two names and the same value set, #1623 sign-off C1/TA-4). `value`, `placeholder` and
   // `showMessage` are the third (`placeholder` since Option C, owner decision 2026-09-26), and the reason is the same one: the Figma projection keys its text property
-  // and its message switch by code prop, and `figmaPropertyErrors` validates each key against `props`.
+  // by code prop, and `figmaPropertyErrors` validates each key against `props`; `showMessage` is the code half of the `footer` axis.
   props: [
     { name: 'label', type: 'string | node', required: true, description: 'The visible, persistent label (rendered as FieldLabel). Required — a visually-hidden label is the only label-less case, and it still exists in the DOM. Never the placeholder. The same prop as TextField\'s.' },
     { name: 'value', type: 'string', required: false, description: 'Controlled value; pair with onChange. The same prop as TextField\'s.' },
@@ -170,9 +174,12 @@ export const textarea: ComponentDef = {
     // `variants` as the code surface, and Q14 A rules out a per-instance prop. The codeOnly `style` entry names both.
     style: ['outline'],
     status: ['default', 'error', 'warning', 'success'],
+    // The footer (owner decision, 2026-12-15, #5424): what shows under the box. Figma only, the projection of
+    // `showMessage` and `showCount` (the header's last section). `none` first, the code default.
+    footer: ['none', 'message', 'count', 'both'],
   },
   // WHEN each axis changes (#1611): runtime axes are held to one footprint, authoring axes are not.
-  axisKinds: { size: 'authoring', style: 'authoring', status: 'runtime' },
+  axisKinds: { size: 'authoring', style: 'authoring', status: 'runtime', footer: 'authoring' },
 
   // The substrate's grammar, stated rather than inherited — text-field's exactly since the `status` axis
   // arrived (#1623 sign-off): status-led-and-state-qualified first, so a status border wins over the
@@ -282,7 +289,7 @@ export const textarea: ComponentDef = {
     'grip-size': 'icon.size.xs',
     'grip-inset': 'border-width.hairline',
     // THE CHARACTER COUNTER (owner decision (d)). The caption scale field-message's text uses, so the two
-    // captions in the row share one line box and the row keeps the message's height; the muted text role,
+    // captions share one line box (in code they share a row); the muted text role,
     // the `indicator` slot's reason (a secondary ink beside a primary one). It sits on the page below the
     // control, not on the control's fill, so its disabled ink is the page form, not the on-fill one.
     'counter-type': 'type.caption.md.default',
@@ -307,11 +314,11 @@ export const textarea: ComponentDef = {
 
   // ── ANATOMY — text-field's column, with a control that HUGS its reserved rows ──────────────────
   //
-  // container (column) → nested FieldLabel · body (a gap-0 column: control, the bordered box · message row,
-  // a message cell and a counter cell). The label, the message, the focus edge, the status-led border and the width (320 unplaced, a 120 floor)
+  // container (column) → nested FieldLabel · body (a gap-0 column: control, the bordered box · the footer row,
+  // holding the message cell and the counter cell, at each `footer` value but none). The label, the message, the focus edge, the status-led border and the width (320 unplaced, a 120 floor)
   // are text-field's, part for part. The control differs in two ways: it binds no height (it hugs its padding
   // and the text), and it holds the value text plus the corner grip — no leading glyph, no trailing affix.
-  // The message row is this def's own, so the counter can trail the message without touching field-message.
+  // The two cells are this def's own, so the counter can trail the message without touching field-message.
   anatomy: {
     root: 'container',
     parts: {
@@ -336,14 +343,13 @@ export const textarea: ComponentDef = {
         crossAxisFill: true,
         note: 'The accessible name, composed rather than re-declared. Its size follows the field\'s, one step below the value; its label text, required marker, emphasis and weight surface on the textarea. Starts primary and regular. Fills the field\'s width; a long name wraps at FieldLabel\'s max width.',
       },
-      // THE BODY — the control and the message row in a GAP-0 column. The stack gap between them is carried
-      // by the message and counter CELLS instead (their `paddingTop`), so it hides with them: a column gap
-      // would stay above the row when both are off, since an empty row is still a visible child.
+      // THE BODY — the control and the footer in a GAP-0 column. The stack gap above the footer is carried by the
+      // footer (its `paddingTop`), so at `footer=none`, where no footer is built, the field ends at the control.
       body: {
         kind: 'box',
         layout: { direction: 'column', align: 'start', justify: 'start', sizing: { x: 'fill', y: 'hug' } },
         crossAxisFill: true,
-        children: ['control', 'messageRow'],
+        children: ['control', 'footer'],
       },
       // THE CONTROL — the bordered, interactive box and the single target. Paints the fill and the
       // stateful border (text-field's `paintSlots`). NO bound height: it hugs its block padding plus
@@ -423,26 +429,25 @@ export const textarea: ComponentDef = {
         // with it on or off. Shown by default (the `resize handle` boolean), since `resize` defaults to `vertical`.
         note: 'The resize grip in the bottom-right corner, shown by default; it takes no space, so the field keeps its size with it on or off.',
       },
-      // THE MESSAGE ROW — the message cell growing from the start and the counter cell hugging its caption at
-      // the end, stretched to the field's width. Justified to the END, so with the message off the counter
-      // still trails. Structure only, always present, and never switched: each cell is. With both cells off
-      // it is empty and measures nothing; its height is otherwise the taller cell's.
-      messageRow: {
+      // THE FOOTER (owner decision, 2026-12-15, #5424) — one line under the box: the message at the start, the
+      // counter at the end, the stack gap between them and above. Built only at a `footer` value that draws
+      // something, and holding only the cells that value draws, so no value leaves an empty band.
+      footer: {
         kind: 'box',
         layout: { direction: 'row', align: 'start', justify: 'end', sizing: { x: 'fill', y: 'hug' } },
+        paddingTop: 'root-gap',
         gap: 'root-gap',
         crossAxisFill: true,
+        presentWhen: { footer: ['message', 'count', 'both'] },
         children: ['messageCell', 'counterCell'],
       },
-      // THE MESSAGE CELL — the nested message with the stack gap above it, GROWING across the row beside the
-      // counter so a long message wraps inside it rather than running under the caption. The `message`
-      // boolean toggles this cell, so the gap hides with the message.
+      // THE MESSAGE CELL — the nested message, GROWING across the footer beside the counter, so a long message
+      // wraps inside it rather than running under the caption (#1751).
       messageCell: {
         kind: 'box',
         layout: { direction: 'column', align: 'start', justify: 'start', sizing: { x: 'fill', y: 'hug' } },
-        paddingTop: 'root-gap',
         grow: true,
-        optional: true,
+        presentWhen: { footer: ['message', 'both'] },
         children: ['message'],
       },
       // THE NESTED MESSAGE — text-field's: nest-fixed, following `status` by name.
@@ -452,28 +457,27 @@ export const textarea: ComponentDef = {
         nesting: { kind: 'nest-fixed', variant: { status: 'default' }, follow: ['status'] },
         crossAxisFill: true,
         // Maintainer detail, out of the reader caption (#3610): Helper or validation text, composed rather than re-
-        // declared. Its status follows the field's validation by name. Hidden by default (#2926); the `message`
-        // boolean shows it, with the space above it.
+        // declared. Its status follows the field's validation by name. Absent by default (#2926): `footer=message`
+        // or `both` draws it.
         note: 'Helper or validation text, hidden until the field has something to say; it takes the field\'s status.',
       },
-      // THE COUNTER CELL — the stack gap above the counter, HUGGING the caption at the end of the row, so the
-      // counter trails whether or not the message is shown. The `character count` boolean toggles this cell.
+      // THE COUNTER CELL — HUGGING the caption at the footer's end, so the counter trails with or without the
+      // message (the footer justifies to the end).
       counterCell: {
         kind: 'box',
         layout: { direction: 'row', align: 'start', justify: 'end', sizing: { x: 'hug', y: 'hug' } },
-        paddingTop: 'root-gap',
-        optional: true,
+        presentWhen: { footer: ['count', 'both'] },
         children: ['counter'],
       },
-      // THE CHARACTER COUNTER (owner decision (d)) — a caption at the end of the row, hidden by default.
+      // THE CHARACTER COUNTER (owner decision (d)) — a caption at the field's end edge, hidden by default.
       counter: {
         kind: 'text',
         type: 'counter-type',
         paintSlot: 'indicator',
-        // Maintainer detail, out of the reader caption (#3610): The character counter, at the end of the message row.
-        // Hidden by default (the `character count` boolean), matching `showCount`, and independent of the message:
-        // either, both or neither can show. Beside the message it takes no height the row does not already have.
-        note: 'The character count at the end of the message row, hidden by default; it shows with or without a message.',
+        // Maintainer detail, out of the reader caption (#3610): The character counter, at the field's end edge.
+        // Absent by default (`footer=none`), matching `showCount`, and independent of the message: `footer=count`
+        // draws it alone, `both` beside the message (#5424). The caption was approved by the owner (2026-12-15).
+        note: 'The character count at the field\'s end edge, hidden by default; it shows with or without a message.',
       },
     },
     codeOnly: [
@@ -523,7 +527,7 @@ export const textarea: ComponentDef = {
         class: 'static-placeholder',
         disposition: 'lowered',
         description:
-          'the CHARACTER COUNTER\'s live value (`maxLength` / `showCount`) — Figma draws a static "0 / 200" caption trailing the message, behind the `character count` boolean, off by default like `showCount`. Code counts graphemes, sets tabular numerals (`font-variant-numeric: tabular-nums`, which the type tokens do not carry, so Figma uses the caption style as it is) and paints the counter in the error role past the limit. In Figma, as in code, the counter and the message switch independently. In a right-to-left layout the counter anchors to the inline end, the LEFT, with the resize handle (brief §9); Figma members are drawn left to right.',
+          'the CHARACTER COUNTER\'s live value (`maxLength` / `showCount`) — Figma draws a static "0 / 200" caption trailing the message, at `footer=count` and `both`, absent by default like `showCount`. Code counts graphemes, sets tabular numerals (`font-variant-numeric: tabular-nums`, which the type tokens do not carry, so Figma uses the caption style as it is) and paints the counter in the error role past the limit. In Figma, as in code, the counter and the message show independently: the `footer` axis draws each, both or neither. In a right-to-left layout the counter anchors to the inline end, the LEFT, with the resize handle (brief §9); Figma members are drawn left to right.',
       },
       {
         class: 'announcement',
@@ -541,10 +545,10 @@ export const textarea: ComponentDef = {
   },
 
   // How this projects into Figma — text-field's shape. `size` (#2266) and `status` are the variant axes; `state`
-  // projects the five interactive states plus `filled`. The message's presence is a node-visibility boolean, so
-  // the set is size(3) × status(4) × state(7) = 84 members.
+  // projects the five interactive states plus `filled`. The footer (#5424) is a variant axis, not two booleans,
+  // because what it shows changes the layout: the set is size(3) × status(4) × state(7) × footer(4) = 336 members.
   figmaProperties: {
-    variantAxes: ['size', 'status'],
+    variantAxes: ['size', 'status', 'footer'],
     stateAxis: { name: 'state', values: ['rest', 'hover', 'filled', 'focus-visible', 'focus-visible-filled', 'disabled', 'read-only'] },
     gridAxis: 'state',
     // The counter's caption is keyed by `maxLength`, the prop whose limit it shows (a TEXT property must key
@@ -558,16 +562,14 @@ export const textarea: ComponentDef = {
       maxLength: { part: 'counter', figmaName: 'count', default: '0 / 200' },
     },
     booleans: {
-      // Each switch toggles its own CELL, which carries the space above it — so any of the four combinations
-      // leaves no empty row and no stray gap (the header's last section). Both are off by default (the message
-      // since #2926, owner decision), so a placed field ends at its control.
-      showMessage: { part: 'messageCell', figmaName: 'message', default: false },
+      // The message and the counter are no switches since #5424: the `footer` axis draws them (the header's last section).
       // Keyed by `resize`, the code prop that decides whether the browser draws a handle (`vertical`, the
       // default, does). A boolean rather than a variant axis: the grip is pinned out of the flow, so its
       // presence moves nothing and a node-visibility toggle carries it (the icon-property canon).
       resize: { part: 'gripGlyph', figmaName: 'resize handle', default: true },
-      showCount: { part: 'counterCell', figmaName: 'character count', default: false },
     },
+    // The footer changes the field's height: each value draws what it shows, in the flow (#5424).
+    footprintVaries: ['footer'],
   },
 
   accessibility: {
@@ -663,7 +665,6 @@ export const textarea: ComponentDef = {
       'The Polaris unbounded-growth bug cited in brief §3 and §13 as the evidence for always setting maxRows — attributed to the external research pass, no `_source-text` backing in the vault. The RULE stands on its own reasoning; the citation is what is unverified.',
       'The error stroke belongs on the CONTAINER, not the input, so a Windows scrollbar docks inside the error boundary rather than breaking it (brief §4). The Figma anatomy strokes the `control` box that wraps the text, which is that reading; the code-side node split (a wrapper carrying the border around the native <textarea>) is not expressed by anything a gate reads.',
       'The reserved rows are the value text\'s `minHeight` (rows × its line height), written by the executor after the text is appended to the auto-layout control. That Figma accepts and keeps a `minHeight` on a TEXT child of an auto-layout frame, with `textAutoResize: HEIGHT`, is modeled offline (the shim and the read-back) and not yet confirmed on a live host. Symptom if it is not kept: a `minHeight -> DISCARDED` miss, and a one-line-tall control.',
-      'With both the `message` and `character count` switches off, the message row is an auto-layout frame with no visible child, and the field relies on the host collapsing it to zero height (it has no padding of its own; the space above each part lives in that part\'s cell). Modeled offline, not yet confirmed on a live host. Symptom if it does not collapse: a sliver below the control.',
       'The resize grip is an ABSOLUTE child of the auto-layout control, placed at the control\'s built size and constrained `MAX`/`MAX`. That the host keeps it in the corner when the value text grows the control after paste (a designer typing more lines) is modeled offline, not yet confirmed on a live host. Symptom if it does not: a grip left at the old corner, inside the grown box.',
       'Brief §4 says `size` scales "typography and padding only". The projected `md` rung expresses both halves: this def and text-field each bind `type.body.md.default` for the value text (#1494). The code-API ladder does not: `size.{small,medium,large}.*` binds padding only, so a small or large textarea changes its padding and keeps the `md` type. Whether the field family binds a type role per size is a substrate question, filed as #862 rather than decided in a child def.',
       'rows / minRows / maxRows are in LINES and therefore resolve against the computed line-height, which brief §9 warns must be the RENDERED line box rather than an assumed Latin one (Arabic, Thai and Devanagari grow differently). No token expresses a line-height for this def to bind, so the constraint lives in prose only and nothing checks it.',

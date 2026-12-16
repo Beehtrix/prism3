@@ -4163,6 +4163,53 @@ ok(setPage.children.length === 1 && setPage.children[0].type === 'COMPONENT_SET'
     `#1611 with the bold width RESERVED the runtime weight axis holds its footprint — no misses, bold and regular measure alike (${held.box.get(BOLD)} vs ${held.box.get(REG)}; ${held.r.misses.join('; ') || 'none'})`);
 }
 
+// ---- #5388: THE FOOTPRINT RULE'S ONE NAMED EXCEPTION, A TEXT BUTTON UNDER "LOCKED TO EDGES" --------------------
+// Owner decision B (2026-12-15, #5394): on a "Locked to edges" brand the text button drops the pin AND the reserve, so it
+// is narrower than filled and outline at the same size. The cohort key carries `pinned=true|false` (`AnatomyPlan.pinAt`),
+// so filled is still compared with outline and text with text. The real executor, the house brand, measured boxes.
+// MUTATION: `pinned=` dropped from `planSetLayout`'s cohort key → `#5388 the exception holds`.
+{
+  const house = parseDesignMd(readFileSync(new URL('../../packages/engine/examples/prism3.design.md', import.meta.url), 'utf8')).input as BrandInput;
+  const measure = async (input: BrandInput, strip = false, edit: (p: AnatomyPlan) => AnatomyPlan = (p) => p) => {
+    const plans = figmaAnatomySet(materializeForBrand(button, input), { swapTarget: SWAP }).map((p) => (strip ? { ...p, pinAt: undefined } : p)).map(edit);
+    const page: Page = { children: [] };
+    const r = await run(plans, { ...fullFor(plans), page });
+    const set = page.children[0] as Node | undefined;
+    const box = new Map(((set?.children as Node[] | undefined) ?? []).map((m) => [String(m.name), Math.round(m.width as number)]));
+    return { box, foot: r.misses.filter((m) => m.startsWith('footprint -> ')), misses: r.misses.length };
+  };
+  const at = (ap: string, size: string) => `appearance=${ap}, surface=default, inset=default, size=${size}, state=rest, leading icon=true, trailing icon=true`;
+  const edges = await measure({ ...house, buttonIcons: 'edges' } as BrandInput);
+  const attached = await measure({ ...house, buttonIcons: 'attached' } as BrandInput);
+  const sizes = ['small', 'medium', 'large'];
+  const row = (m: Map<string, number>, s: string) => `filled ${m.get(at('filled', s))} / outline ${m.get(at('outline', s))} / text ${m.get(at('text', s))}`;
+  ok(edges.misses === 0 && edges.foot.length === 0,
+    `#5388 the exception holds: a house-brand Button under "Locked to edges" builds with no footprint miss (${edges.misses} misses${edges.foot.length ? `; ${edges.foot.slice(0, 2).join(' | ')}` : ''})`);
+  ok(sizes.every((s) => !!edges.box.get(at('filled', s)) && edges.box.get(at('filled', s)) === edges.box.get(at('outline', s))),
+    `#5388 under "Locked to edges" filled and outline still measure the same at every size: the exception does not reach them (${sizes.map((s) => `${s} ${row(edges.box, s)}`).join('; ')})`);
+  ok(sizes.every((s) => (edges.box.get(at('text', s)) ?? Infinity) < edges.box.get(at('filled', s))!),
+    `#5388 under "Locked to edges" a text button is narrower than a filled one at every size (${sizes.map((s) => `${s} ${row(edges.box, s)}`).join('; ')})`);
+  ok(sizes.every((s) => !!attached.box.get(at('text', s)) && edges.box.get(at('text', s)) === attached.box.get(at('text', s))),
+    `#5388 under "Locked to edges" a text button measures what it does under "Attached to label": the pin and the reserve both gone (${sizes.map((s) => `${s} ${edges.box.get(at('text', s))} vs ${attached.box.get(at('text', s))}`).join('; ')})`);
+  // THE EXCEPTION'S SCOPE (#5394 review): it covers a member that holds a pinned icon, nothing wider. With no icon, a text
+  // button pins nothing and reserves nothing on either side, so it measures what a filled one does and is compared with it.
+  const bare = (ap: string, size: string) => `appearance=${ap}, surface=default, inset=default, size=${size}, state=rest, leading icon=false, trailing icon=false`;
+  ok(sizes.every((s) => !!edges.box.get(bare('filled', s)) && edges.box.get(bare('text', s)) === edges.box.get(bare('filled', s))),
+    `#5388 under "Locked to edges" a text button with no icon measures what a filled one with no icon does, at every size (${sizes.map((s) => `${s} filled ${edges.box.get(bare('filled', s))} / text ${edges.box.get(bare('text', s))}`).join('; ')})`);
+  // ...and the comparison runs: the no-icon text members padded wider (the review's own mutation) are footprint misses
+  // with the exception in place.
+  const padded = await measure({ ...house, buttonIcons: 'edges' } as BrandInput, false, (p) =>
+    /appearance=text\b/.test(planComponentName(p)) && /leading icon=false, trailing icon=false/.test(planComponentName(p))
+      ? { ...p, root: { ...p.root, bound: { ...p.root.bound, paddingLeft: 'space/600', paddingRight: 'space/600' } } } : p);
+  ok(padded.foot.some((m) => /appearance=text\b[^]*leading icon=false, trailing icon=false[^]*measures/.test(m)),
+    `#5388 under "Locked to edges" a no-icon text button wider than its no-icon filled sibling is a footprint miss, by name, with the exception in place (${padded.foot.length} footprint misses${padded.foot.length ? `; ${padded.foot[0]}` : ''})`);
+  // THE RULE STILL BITES: the same plans with the exception stripped report the text members as footprint misses, so the
+  // arms above pass because of `pinned=`, not because the comparison stopped running.
+  const stripped = await measure({ ...house, buttonIcons: 'edges' } as BrandInput, true);
+  ok(stripped.foot.some((m) => m.includes('appearance=text') && m.includes('appearance=filled')),
+    `#5388 without the exception, the text button is a footprint miss against filled, by name (${stripped.foot.length} footprint misses${stripped.foot.length ? `; ${stripped.foot[0]}` : ''})`);
+}
+
 
 // ---- THE MESSAGE ROW RESERVES THE STATUS GLYPH'S HEIGHT (text-field and select keep one footprint) ----
 // Measured live 2026-09-25 on the owner's `ref-legacy-redesign` brand: text-field reported 15 footprint misses and
@@ -4342,7 +4389,8 @@ ok(setPage.children.length === 1 && setPage.children[0].type === 'COMPONENT_SET'
   const buildTextarea = async (m: Metrics, def: ComponentDef = textarea) => {
     const defs = componentDefs.map((d) => (d.id === 'textarea' ? def : d));
     // The textarea's medium column (#2266): the 24 members these arms were written for, 28 since #2318.
-    const project = (d: ComponentDef) => figmaAnatomySet(materializeForBrand(d, null), { swapTarget: SWAP }).filter((p) => d.id !== 'textarea' || p.size === 'medium');
+    // #5424: at footer=none, the column these arms measure; the footer's own arms are below.
+    const project = (d: ComponentDef) => figmaAnatomySet(materializeForBrand(d, null), { swapTarget: SWAP }).filter((p) => d.id !== 'textarea' || (p.size === 'medium' && p.coord.footer === 'none'));
     const all = defs.flatMap((d) => { try { return project(d); } catch { return []; } });
     const f = fullFor(all);
     const page: Page = { children: [] };
@@ -4391,10 +4439,11 @@ ok(setPage.children.length === 1 && setPage.children[0].type === 'COMPONENT_SET'
     `textarea rows MUTATION: with both text layers' \`lines\` removed the control is ONE line tall, ${lineOf(REF_LEGACY)} + 2 × ${PAD_Y} + 2 × ${BORDER_Y} (got [${bare.heights.join(', ')}]) — so the arms above measure the reserved rows, not a hug that happens to agree`);
 }
 
-// ---- THE TEXTAREA'S RESIZE GRIP AND CHARACTER COUNTER (owner decisions (c) and (d), 2026-09-25) ------
+// ---- THE TEXTAREA'S RESIZE GRIP AND ITS FOOTER (owner decisions (c) and (d), 2026-09-25; #5424, 2026-12-15) ----
 // (c) a grip glyph pinned into the control's bottom-right corner behind a `resize handle` boolean, ON by
-// default; (d) a counter caption trailing the message behind a `character count` boolean, OFF by default.
-// Neither may move a box: the grip is out of the flow, and the counter is a caption beside a caption.
+// default; (d) a counter caption at the field's end edge, off by default. Since #5424 the message and the
+// counter are drawn by ONE `footer` variant property, `none | message | count | both`, each value exact: no
+// hidden layer, no empty band, and at `both` the message at the start and the counter at the end of one line.
 //
 // Driven through the REAL executor, dependency-first into one live file, with the shim's `layoutModel`
 // (a hidden child takes no cell, as on the host). ORACLES AUTHORED HERE (docs/34): the panel names and their
@@ -4403,9 +4452,10 @@ ok(setPage.children.length === 1 && setPage.children[0].type === 'COMPONENT_SET'
 // corner is worked by hand from the control's measured box. Never read off the def or the plan.
 //
 // The mutations each arm exists to catch, by name: the grip left IN the flow (no `layoutPositioning`) fails
-// `textarea grip corner` and `textarea grip footprint`; the counter defaulted ON fails `textarea counter
-// default`; the stack gap moved from the cells back onto the column above the row fails `textarea counter
-// footprint` on the neither combination.
+// `textarea grip corner` and `textarea grip footprint`; the footer built at `none` too (its `presentWhen` dropped)
+// fails `textarea footer layers` and `textarea footer footprint`; the footer a column (the counter under the
+// message) fails `textarea footer one line` and `textarea footer footprint`; the footer packed to its start fails
+// `textarea footer one line` at `count`.
 {
   const textarea = componentDefs.find((d) => d.id === 'textarea')!;
   const GRIP = varValue('icon/size/xs');              // the smallest icon rung, as the shim binds it
@@ -4444,14 +4494,17 @@ ok(setPage.children.length === 1 && setPage.children[0].type === 'COMPONENT_SET'
   };
   const box = (n: Node | undefined) => (n ? `${Math.round((n.width as number) * 1000) / 1000}x${Math.round((n.height as number) * 1000) / 1000}` : 'absent');
 
-  const buildIt = async (def: ComponentDef, captionBox: number) => {
+  const buildIt = async (def: ComponentDef, captionBox: number, footers: readonly string[] = ['none']) => {
     const defs = componentDefs.map((d) => (d.id === 'textarea' ? def : d));
-    // The textarea's medium column (#2266): the 24 members these arms were written for, 28 since #2318.
-    const project = (d: ComponentDef) => figmaAnatomySet(materializeForBrand(d, null), { swapTarget: SWAP }).filter((p) => d.id !== 'textarea' || p.size === 'medium');
+    // The textarea's medium column (#2266): the 24 members these arms were written for, 28 since #2318, at each
+    // footer value asked for (#5424): the grip's arms read footer=none, the footer's arms all four.
+    const project = (d: ComponentDef) => figmaAnatomySet(materializeForBrand(d, null), { swapTarget: SWAP }).filter((p) => d.id !== 'textarea' || (p.size === 'medium' && footers.includes(String(p.coord.footer))));
     const all = defs.flatMap((d) => { try { return project(d); } catch { return []; } });
     const f = fullFor(all);
     const page: Page = { children: [] };
-    const shim = makeShim({ vars: f.vars, styles: f.styles, effects: f.effects, comps: [], liveRoot: true, page, layoutModel: true, textLineBox: { [VALUE]: 20, [CAPTION]: captionBox }, varOverrides: { 'border-width/hairline': INSET } });
+    // The caption's style reports the line the shim draws it at, as the host's does: the message's first-line padding reads
+    // it off the style (#3360), so a style line that disagreed with the drawn one would move a status member's box.
+    const shim = makeShim({ vars: f.vars, styles: f.styles, effects: f.effects, comps: [], liveRoot: true, page, layoutModel: true, textLineBox: { [VALUE]: 20, [CAPTION]: captionBox }, styleMetrics: { [CAPTION]: { fontSize: captionBox, lineHeight: { unit: 'PIXELS', value: captionBox } } }, varOverrides: { 'border-width/hairline': INSET } });
     const build = (d: ComponentDef) => applyComponentPlan(project(d), shim as any, { emitAsComponents: d.figmaProperties?.emitAsComponents });
     await prebuildDependencies(def, { defs, project, host: shim as any, build });
     const r = await build(def);
@@ -4519,70 +4572,81 @@ ok(setPage.children.length === 1 && setPage.children[0].type === 'COMPONENT_SET'
   ok(b.members.length === 28 && gripFoot.length === 0,
     `textarea grip footprint: the control and the member measure alike with the grip on and off, on all 28 members (${gripFoot.length} moved — ${gripFoot[0] ?? 'none'})`);
 
-  // ---- the counter and the message: two INDEPENDENT booleans (the owner's answer 2, 2026-09-25) ----
-  // Each switch drives its own layer, and neither layer holds the other, so all four combinations exist.
-  const count = boolProp(b.set, 'character count');
-  const msg = boolProp(b.set, 'message');
-  const refOf = (n: Node | undefined) => (n?.componentPropertyReferences as Record<string, string> | null)?.visible;
-  const holder = (m: Node, key: string | undefined): Node | undefined => {
-    const walk = (n: Node): Node | undefined => {
-      if (refOf(n) === key) return n;
-      for (const c of (n.children as Node[] | undefined) ?? []) { const f = walk(c); if (f) return f; }
-      return undefined;
-    };
-    return key ? walk(m) : undefined;
-  };
-  const counters = b.members.map((m) => find(m, 'counter'));
-  const countLayers = b.members.map((m) => holder(m, count?.key));
-  const msgLayers = b.members.map((m) => holder(m, msg?.key));
-  ok(count?.type === 'BOOLEAN' && count.defaultValue === false
-    && countLayers.every((l, i) => l && l.visible === false && find(l, 'counter') === counters[i]),
-    `textarea counter default: a 'character count' BOOLEAN defaulting to false drives a layer holding the counter, and all 24 members build it hidden (${JSON.stringify(count)}; ${countLayers.filter((l) => l && l.visible === false).length} hidden)`);
-  ok(msg?.type === 'BOOLEAN' && msg.defaultValue === false
-    && msgLayers.every((l, i) => l && l.visible === false && find(l, 'message') !== undefined && !find(l, 'counter') && !find(countLayers[i], 'message')),
-    `textarea counter independent: the 'message' BOOLEAN (default false, #2926) drives a layer holding the message and NOT the counter, and the counter's layer holds no message, on all 28 members (${JSON.stringify(msg)})`);
-  const rows = b.members.map((m) => find(m, 'messageRow'));
-  // #1751: the row FILLS (stretched AND its own width FIXED — the stretch alone hugs) and packs to its END,
-  // the message's layer GROWS beside the counter, and the counter's layer HUGS its caption.
-  ok(rows.every((r, i) => r && r.layoutAlign === 'STRETCH' && r.primaryAxisSizingMode === 'FIXED' && r.primaryAxisAlignItems === 'MAX'
-      && (r.children as Node[]).at(-1) === countLayers[i]
-      && countLayers[i]!.layoutGrow === 0 && countLayers[i]!.primaryAxisSizingMode === 'AUTO' && msgLayers[i]!.layoutGrow === 1),
-    `textarea counter row: on all 24 members the counter's layer is the LAST child of the stretched, FIXED-width message row justified to its end (MAX), the counter's layer hugs (layoutGrow 0, AUTO) and the message's grows (layoutGrow 1), so the counter trails with the message on or off`);
-  ok(counters.every((c) => c && c.characters === '0 / 200'),
-    `textarea counter text: the counter reads "0 / 200", the def's counter format (${counters[0]?.characters})`);
+  // ---- the footer: ONE variant property, four values (owner decision, 2026-12-15, #5424) ----
+  // The names are the owner's, typed here; the panel spells them lowercase (Q345).
+  const FOOTERS = ['none', 'message', 'count', 'both'];
+  const footerOf = (m: Node) => /(?:^|, )footer=([a-z]+)/.exec(m.name as string)?.[1];
+  const fb = await buildIt(textarea, GRIP - 1, FOOTERS);
+  const fdefs = ((fb.set as any)?.componentPropertyDefinitions ?? {}) as Record<string, { type: string; variantOptions?: string[] }>;
+  const fkey = Object.keys(fdefs).find((k) => k.split('#')[0] === 'footer');
+  const perValue = FOOTERS.map((v) => fb.members.filter((m) => footerOf(m) === v).length);
+  ok(fb.r.misses.length === 0 && fkey !== undefined && fdefs[fkey].type === 'VARIANT' && JSON.stringify([...(fdefs[fkey].variantOptions ?? [])].sort()) === JSON.stringify([...FOOTERS].sort())
+    && perValue.every((n) => n === 28) && !boolProp(fb.set, 'message') && !boolProp(fb.set, 'character count'),
+    `textarea footer property (#5424): the set has one 'footer' VARIANT property valued ${FOOTERS.join(', ')}, 28 members at each, and no 'message' or 'character count' switch (${JSON.stringify(fkey ? fdefs[fkey] : null)}; ${perValue.join('/')}; misses ${fb.r.misses[0] ?? 'none'})`);
 
-  // ---- the four combinations, each with no stray row or gap, with the caption's line box under and over
-  // the glyph. The expected height is worked here from the stack gap (the shim's `space/100`, the field's
-  // `root-gap`) and the measured label, control, message and counter: neither → label + gap + control; any
-  // shown → that plus ONE gap plus the taller of what is shown. Never read off the def or the plan.
+  // What each value draws, and nothing more: no layer under the box is hidden, at any value.
+  const DRAWS: Record<string, string[]> = { none: [], message: ['message'], count: ['counter'], both: ['message', 'counter'] };
+  const hidden = (n: Node): string[] => [...(n.visible === false ? [String(n.name)] : []), ...((n.children as Node[] | undefined) ?? []).flatMap(hidden)];
+  const layersOff: string[] = [];
+  for (const m of fb.members) {
+    const v = footerOf(m)!;
+    const foot = find(m, 'footer');
+    const drawn = ['message', 'counter'].filter((name) => find(m, name));
+    const hid = foot ? hidden(foot) : [];
+    if (JSON.stringify(drawn) !== JSON.stringify(DRAWS[v]) || (v === 'none') !== !foot || hid.length)
+      layersOff.push(`${m.name}: draws [${drawn.join(', ')}], footer ${foot ? 'built' : 'absent'}, hidden [${hid.join(', ')}]`);
+  }
+  ok(fb.members.length === 112 && layersOff.length === 0,
+    `textarea footer layers (#5424): none builds no footer; message draws the message, count the counter, both the two; no layer under the box is hidden, on all 112 members (${layersOff.length} off — ${layersOff[0] ?? 'none'})`);
+
+  const counters = fb.members.map((m) => find(m, 'counter')).filter(Boolean) as Node[];
+  ok(counters.length === 56 && counters.every((c) => c.characters === '0 / 200'),
+    `textarea counter text: the counter reads "0 / 200", the def's counter format, on the 56 members that draw it (${counters.length}; ${counters[0]?.characters})`);
+
+  // One line under the box: the message starts the footer, and the counter ends it, at the field's end edge, level
+  // with the message's top. Worked from the measured control and cells, never the def or the plan.
+  const near = (a: number, c: number) => Math.abs(a - c) < 1e-6;
+  const lineOff: string[] = [];
+  for (const m of fb.members) {
+    const v = footerOf(m)!;
+    if (v === 'none') continue;
+    const ctl = find(m, 'control'), foot = find(m, 'footer'), mc = find(m, 'messageCell'), cc = find(m, 'counterCell');
+    if (!ctl || !foot) { lineOff.push(`${m.name}: incomplete`); continue; }
+    const fw = foot.width as number;
+    const endsAtEdge = !cc || (near(fw, ctl.width as number) && near((cc.x as number) + (cc.width as number), fw));
+    const startsAtStart = !mc || near(mc.x as number, 0);
+    const level = !mc || !cc || (near(mc.y as number, cc.y as number) && (mc.x as number) + (mc.width as number) <= (cc.x as number) + 1e-6);
+    if (!(endsAtEdge && startsAtStart && level))
+      lineOff.push(`${m.name}: footer ${fw} (control ${ctl.width}); message cell ${mc ? `${mc.x},${mc.y} ${mc.width}` : '-'}; counter cell ${cc ? `${cc.x},${cc.y} ${cc.width}` : '-'}`);
+  }
+  ok(fb.members.length === 112 && lineOff.length === 0,
+    `textarea footer one line (#5424): at message, count and both the footer spans the field; the message starts it, the counter ends it at the field's end edge, and at both the two sit side by side, tops level, on all 84 members that draw a footer (${lineOff.length} off — ${lineOff[0] ?? 'none'})`);
+
+  // ---- each value's height, with the caption's line box under and over the glyph. Worked here from the stack
+  // gap (the shim's `space/100`, the field's `root-gap`) and the measured label, control, message and counter:
+  // none → label + gap + control; message or count → that plus ONE gap plus what it shows; both → that plus one
+  // gap plus the taller of the two, since they share a line. Never read off the def or the plan.
   const GAP = varValue('space/100');
   for (const captionBox of [GRIP - 1, GRIP + 4]) {
-    const bb = captionBox === GRIP - 1 ? b : await buildIt(textarea, captionBox);
+    const bb = captionBox === GRIP - 1 ? fb : await buildIt(textarea, captionBox, FOOTERS);
     const off: string[] = [];
     let cells = 0;
     for (const m of bb.members) {
-      const cl = holder(m, count?.key);
-      const ml = holder(m, msg?.key);
+      const v = footerOf(m)!;
       const label = find(m, 'label');
       const ctl = find(m, 'control');
       const message = find(m, 'message');
       const counter = find(m, 'counter');
-      if (!cl || !ml || !label || !ctl || !message || !counter) { off.push(`${m.name}: incomplete`); continue; }
+      if (!label || !ctl || (DRAWS[v].includes('message') && !message) || (DRAWS[v].includes('counter') && !counter)) { off.push(`${m.name}: incomplete`); continue; }
       const base = (label.height as number) + GAP + (ctl.height as number);
-      for (const [showMsg, showCount] of [[true, false], [false, true], [true, true], [false, false]] as const) {
-        ml.visible = showMsg;
-        cl.visible = showCount;
-        const shown = [showMsg ? (message.height as number) : 0, showCount ? (counter.height as number) : 0];
-        const want = base + (showMsg || showCount ? GAP + Math.max(...shown) : 0);
-        const got = m.height as number;
-        if (Math.abs(got - want) > 1e-6) off.push(`${m.name} message ${showMsg ? 'on' : 'off'}, count ${showCount ? 'on' : 'off'}: ${got}, want ${want}`);
-        else cells++;
-      }
-      ml.visible = true;
-      cl.visible = false;
+      const shown = [message ? (message.height as number) : 0, counter ? (counter.height as number) : 0];
+      const want = v === 'none' ? base : base + GAP + Math.max(...shown);
+      const got = m.height as number;
+      if (Math.abs(got - want) > 1e-6) off.push(`${m.name}: ${got}, want ${want}`);
+      else cells++;
     }
-    ok(bb.members.length === 28 && bb.r.misses.length === 0 && off.length === 0 && cells === 112,
-      `textarea counter footprint (caption line box ${captionBox}, glyph ${GRIP}): message only, counter only, both and neither each measure label + gap + control, plus one gap and the taller shown part when any is shown, on all 28 members (${cells}/96; ${off.length} off — ${off[0] ?? 'none'})`);
+    ok(bb.members.length === 112 && bb.r.misses.length === 0 && off.length === 0 && cells === 112,
+      `textarea footer footprint (#5424, caption line box ${captionBox}, glyph ${GRIP}): none measures label + gap + control exactly, with no band under the box; message and count add one gap and what they show; both adds one gap and the taller of the two, on one line, on all 112 members (${cells}/112; ${off.length} off — ${off[0] ?? 'none'})`);
   }
 }
 
@@ -4650,11 +4714,16 @@ ok(setPage.children.length === 1 && setPage.children[0].type === 'COMPONENT_SET'
   for (const [id, want] of Object.entries(INK)) {
     const def = componentDefs.find((d) => d.id === id)!;
     const page: Page = { children: [] };
-    const shim = makeShim({ vars: f.vars, styles: f.styles, effects: f.effects, comps: [], liveRoot: true, page, layoutModel: true });
+    // The caption as tall as its style's line, as on the host: the shim's default metrics (16px at 150%, 24px). Textarea
+    // draws its message at `footer=message` and `both` (#5424), and its first-line padding reads that line off the style,
+    // so a caption drawn at 0 would read as a footprint the host never has.
+    const shim = makeShim({ vars: f.vars, styles: f.styles, effects: f.effects, comps: [], liveRoot: true, page, layoutModel: true, textLineBox: { 'caption/md/default': 24 } });
     const build = (d: ComponentDef) => applyComponentPlan(project(d), shim as any, { emitAsComponents: d.figmaProperties?.emitAsComponents });
     await prebuildDependencies(def, { defs: componentDefs, project, host: shim as any, build });
     const r = await build(def);
     const set = page.children.find((c) => c.name === id && c.type === 'COMPONENT_SET') as Node | undefined;
+    // Textarea's members at each of its four `footer` values (#5424); the other fields have no footer axis.
+    const FOOTS = id === 'textarea' ? ['none', 'message', 'count', 'both'] : [''];
     const members = ((set?.children as Node[] | undefined) ?? []);
     const wrong: string[] = [];
     const caretWrong: string[] = [];
@@ -4674,8 +4743,9 @@ ok(setPage.children.length === 1 && setPage.children[0].type === 'COMPONENT_SET'
     for (const m of members) {
       const coord = Object.fromEntries(String(m.name).split(', ').map((kv) => kv.split('=')));
       const state = coord.state;
-      seen.add(`${coord.size}|${coord.status}|${state}`);
-      boxAt.set(`${coord.size}|${coord.status}|${state}`, `${Math.round(m.width as number)}x${Math.round(m.height as number)}`);
+      const ft = coord.footer ?? '';
+      seen.add(`${coord.size}|${coord.status}|${state}|${ft}`);
+      boxAt.set(`${coord.size}|${coord.status}|${state}|${ft}`, `${Math.round(m.width as number)}x${Math.round(m.height as number)}`);
       const ph = named(m, 'placeholder');
       const val = named(m, 'value');
       if (!(state in want)) { wrong.push(`${m.name}: a state the owner's rule does not name`); continue; }
@@ -4727,14 +4797,14 @@ ok(setPage.children.length === 1 && setPage.children[0].type === 'COMPONENT_SET'
       else if (!shown || kids[kids.indexOf(caret) + 1] !== shown) caretWrong.push(`${m.name}: caret is not immediately before the ${layer} (row [${kids.map((k) => k.name).join(', ')}])`);
       else if (!hName || !(Math.abs(refLegacyVarPx(hName) - lineWant) < 1e-6)) caretWrong.push(`${m.name}: caret height ${hName} is ${hName ? refLegacyVarPx(hName) : '?'}px on Ref Legacy, want one line of the value type, ${lineWant}px`);
     }
-    const missing = SIZES.flatMap((sz) => STATUSES.flatMap((st) => Object.keys(want).filter((s2) => !seen.has(`${sz}|${st}|${s2}`)).map((s2) => `size=${sz}, status=${st}, state=${s2}`)));
-    ok(r.misses.length === 0 && members.length === SIZES.length * STATUSES.length * Object.keys(want).length && wrong.length === 0 && missing.length === 0,
+    const missing = FOOTS.flatMap((ft) => SIZES.flatMap((sz) => STATUSES.flatMap((st) => Object.keys(want).filter((s2) => !seen.has(`${sz}|${st}|${s2}|${ft}`)).map((s2) => `size=${sz}, status=${st}, state=${s2}${ft ? `, footer=${ft}` : ''}`))));
+    ok(r.misses.length === 0 && members.length === SIZES.length * STATUSES.length * Object.keys(want).length * FOOTS.length && wrong.length === 0 && missing.length === 0,
       `field ink (${id}): on all ${members.length} members exactly one text layer shows, the owner's for its state, in the owner's ink and on its own property — placeholder ${PLACEHOLDER} at rest/hover/focus-visible, ${DISABLED} at disabled, value ${VALUE} at filled${'read-only' in want ? '/read-only' : ''} (${wrong.length} wrong — ${wrong[0] ?? 'none'}; ${missing.length} missing — ${missing[0] ?? 'none'}; ${r.misses[0] ?? '0 misses'})`);
-    const drift = SIZES.flatMap((sz) => STATUSES.filter((st) => boxAt.get(`${sz}|${st}|focus-visible`) !== boxAt.get(`${sz}|${st}|rest`)).map((st) => `size=${sz}, status=${st}: focus-visible ${boxAt.get(`${sz}|${st}|focus-visible`)}, rest ${boxAt.get(`${sz}|${st}|rest`)}`));
-    const caretMembers = SIZES.length * STATUSES.length * CARET_AT[id].length;
+    const drift = FOOTS.flatMap((ft) => SIZES.flatMap((sz) => STATUSES.filter((st) => boxAt.get(`${sz}|${st}|focus-visible|${ft}`) !== boxAt.get(`${sz}|${st}|rest|${ft}`)).map((st) => `size=${sz}, status=${st}${ft ? `, footer=${ft}` : ''}: focus-visible ${boxAt.get(`${sz}|${st}|focus-visible|${ft}`)}, rest ${boxAt.get(`${sz}|${st}|rest|${ft}`)}`)));
+    const caretMembers = SIZES.length * STATUSES.length * CARET_AT[id].length * FOOTS.length;
     ok(caretWrong.length === 0 && carets === caretMembers && drift.length === 0 && !r.misses.some((x) => x.startsWith('footprint -> ')),
       `field caret (${id}): ${caretMembers ? `a caret on exactly the ${caretMembers} focused members — ${CARET_INK}, ${CARET_WIDTH} wide, one value line tall, immediately before the placeholder (or the value, when it holds one) — and each focus-visible member measures its rest sibling` : 'no caret on any member'} (${carets} caret(s); ${caretWrong.length} wrong — ${caretWrong[0] ?? 'none'}; ${drift.length} footprint drift — ${drift[0] ?? 'none'})`);
-    const endMembers = SIZES.length * STATUSES.length * CARET_END_AT[id].length;
+    const endMembers = SIZES.length * STATUSES.length * CARET_END_AT[id].length * FOOTS.length;
     ok(endWrong.length === 0 && endCarets === endMembers,
       `field end caret (${id}): ${endMembers ? `a caret immediately after the value on exactly the ${endMembers} focused members that hold one — ${CARET_INK}, ${CARET_WIDTH} wide, one value line tall` : 'no end caret on any member'} (${endCarets} end caret(s)${endWrong.length ? `; ${endWrong.length} wrong — ${endWrong.slice(0, 2).join('; ')}` : ''})`);
     ok(posWrong.length === 0 && positioned === endMembers,
@@ -5616,8 +5686,9 @@ ok(setPage.children.length === 1 && setPage.children[0].type === 'COMPONENT_SET'
       if (JSON.stringify(got) !== JSON.stringify(want)) wrong.push(`${fid} ${m.name}: ${got.join(' / ')}`);
     }
   }
-  ok(read === 5 * 84 && wrong.length === 0,
-    `#2695 underline fields read back with their per-side weights bound: none / none / hairline (thick at focus) / none, on all ${read} of 420 members (the search field following, #2888) (${wrong.slice(0, 3).join('; ') || 'ok'})`);
+  // Textarea's 84 × its four `footer` values since #5424.
+  ok(read === 4 * 84 + 336 && wrong.length === 0,
+    `#2695 underline fields read back with their per-side weights bound: none / none / hairline (thick at focus) / none, on all ${read} of 672 members (the search field following, #2888) (${wrong.slice(0, 3).join('; ') || 'ok'})`);
   ok(misses.length === 0, `#2695 underline fields: no stroke binding is reported discarded (${misses.slice(0, 3).join('; ') || 'none'})`);
 }
 

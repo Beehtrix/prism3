@@ -69,12 +69,13 @@ Formats: `docs/progress/pending/README.md`, `packages/engine/changes/README.md`.
   (`npm run verify` takes ids and shards), plus a mutation that fails by name. CI's full `gates`
   job on the exact head is the arbiter for the rest (owner decision, 2026-12-11).
 - Run `npx tsx packages/engine/regen.ts` first when you touched anything that emits.
-- Pick gates by reading the list in `CLAUDE.md` principle 4 against your diff: engine source and
+- Pick gates by reading the list in `CONTRIBUTING.md` §3 against your diff: engine source and
   components, web, plugin, TokenPress, tokens, docs. Each surface you touched owns its gates.
 - A docs-only PR also runs `bash .github/scripts/test-docs-only.sh`.
 - Run long commands in the foreground, or in chunks that fit the timeout. Never end a turn while
   one runs: nobody wakes a lane that waits.
-- The Ready comment's `Gaps` names what you left to CI. Rationale: `CONTRIBUTING.md` §3 and §4.
+- The Ready comment's `Gaps` names what you left to CI. Why each gate exists: `docs/gates-reference.md`;
+  who runs what, and `Gaps`: `CONTRIBUTING.md` §3 and §4.
 
 ## A mutation counts only if it fails by name
 
@@ -125,6 +126,6 @@ say you may; otherwise post and stop.
 
 ## Where the depth lives
 
-`CLAUDE.md` (rules, gate list) · `CONTRIBUTING.md` §2 workflow, §3 gates, §4 lanes ·
+`CLAUDE.md` (rules) · `CONTRIBUTING.md` §2 workflow, §3 gates, §4 lanes ·
 `.claude/commands/review-pr.md` (worktree traps, review procedure) · `docs/34-gate-independence.md` ·
 `docs/progress/pending/README.md` · `packages/engine/changes/README.md`.

@@ -18,7 +18,7 @@ A control for free-form text expected to wrap across multiple lines — comments
 
 ## Anatomy
 
-Shown on the default member: size `medium`, style `outline`, status `default`.
+Shown on the default member: size `medium`, style `outline`, status `default`, footer `none`.
 
 1. **Label** — The accessible name, composed rather than re-declared. Its size follows the field's, one step below the value; its label text, required marker, emphasis and weight surface on the textarea. Starts primary and regular. Fills the field's width; a long name wraps at FieldLabel's max width.
 2. **Caret** — The insertion point in a focused, empty field, right before the placeholder, in the value color.
@@ -26,7 +26,7 @@ Shown on the default member: size `medium`, style `outline`, status `default`.
 4. **Value** — The entered value, in the value ink. Shown on the filled, focused filled and read-only field. Wraps across the field width and reserves the default rows of its own line height.
 5. **Grip glyph** (optional) — The resize grip in the bottom-right corner, shown by default; it takes no space, so the field keeps its size with it on or off.
 6. **Message** — Helper or validation text, hidden until the field has something to say; it takes the field's status.
-7. **Counter** — The character count at the end of the message row, hidden by default; it shows with or without a message.
+7. **Counter** — The character count at the field's end edge, hidden by default; it shows with or without a message.
 
 ## Styles
 
@@ -35,6 +35,7 @@ Shown on the default member: size `medium`, style `outline`, status `default`.
 | `size` | `medium`, `small`, `large` | once, when authored | Scales the value type with the field (small 14px, medium 16px, large 18px, from type.body.sm, md and lg), the nested label one step below it (12 / 14 / 16), and the padding. Not the height: that belongs to rows / auto-grow, so the reserved rows grow with the type's line height. small is for fine pointers only: on a coarse pointer (@media (pointer: coarse)) the code sets the small textarea to 16px, because iOS Safari zooms the page when it focuses a field under 16px. The same prop, with the same values, as TextField and Select. |
 | `style` | `outline` | once, when authored | — |
 | `status` | `default`, `error`, `warning`, `success` | at runtime | — |
+| `footer` | `none`, `message`, `count`, `both` | once, when authored | — |
 
 ### States
 
@@ -135,7 +136,7 @@ Counter reads "240 / 280" or "40 characters remaining"; over-limit reads "12 cha
 
 ## Specs
 
-Generated from the plan that builds the design-file component: 84 members. Values are token names; a px value appears only where the build writes a number.
+Generated from the plan that builds the design-file component: 336 members. Values are token names; a px value appears only where the build writes a number.
 
 ### Anatomy
 
@@ -147,13 +148,13 @@ Generated from the plan that builds the design-file component: 84 members. Value
 | `container/body/control` | frame | every member |
 | `container/body/control/placeholder` | text | state=rest or hover or focus-visible or disabled |
 | `container/body/control/gripGlyph` | instance | every member |
-| `container/body/messageRow` | frame | every member |
-| `container/body/messageRow/messageCell` | frame | every member |
-| `container/body/messageRow/messageCell/message` | instance | every member |
-| `container/body/messageRow/counterCell` | frame | every member |
-| `container/body/messageRow/counterCell/counter` | text | every member |
 | `container/body/control/value` | text | state=filled or focus-visible-filled or read-only |
 | `container/body/control/caret` | frame | state=focus-visible |
+| `container/body/footer` | frame | footer=message or count or both |
+| `container/body/footer/messageCell` | frame | footer=message or both |
+| `container/body/footer/messageCell/message` | instance | footer=message or both |
+| `container/body/footer/counterCell` | frame | footer=count or both |
+| `container/body/footer/counterCell/counter` | text | footer=count or both |
 
 Code-only states, with no design-file member: `pending`, `empty`.
 
@@ -170,9 +171,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.100` / `space.200` / `space.100` / `space.200` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=medium, state=hover**
 
@@ -181,9 +180,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.100` / `space.200` / `space.100` / `space.200` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=medium, state=filled**
 
@@ -192,9 +189,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.100` / `space.200` / `space.100` / `space.200` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=medium, state=focus-visible**
 
@@ -204,9 +199,7 @@ Keyed by `size`, `state`.
 | `container/body/control` | 9px (derived: padding + border) / 17px (derived: padding + border) / 9px (derived: padding + border) / 17px (derived: padding + border) | — | — | — | 120px (literal) | radius `radius.sm`; stroke `focus.ring.width` |
 | `container/body/control/caret` | — | — | `control.size.md.line-box` | `border-width.hairline` | — | — |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=medium, state=focus-visible-filled**
 
@@ -215,9 +208,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | 9px (derived: padding + border) / 17px (derived: padding + border) / 9px (derived: padding + border) / 17px (derived: padding + border) | — | — | — | 120px (literal) | radius `radius.sm`; stroke `focus.ring.width` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=medium, state=disabled**
 
@@ -226,9 +217,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.100` / `space.200` / `space.100` / `space.200` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=medium, state=read-only**
 
@@ -237,9 +226,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.100` / `space.200` / `space.100` / `space.200` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=small, state=rest**
 
@@ -248,9 +235,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.075` / `space.200` / `space.075` / `space.200` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=small, state=hover**
 
@@ -259,9 +244,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.075` / `space.200` / `space.075` / `space.200` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=small, state=filled**
 
@@ -270,9 +253,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.075` / `space.200` / `space.075` / `space.200` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=small, state=focus-visible**
 
@@ -282,9 +263,7 @@ Keyed by `size`, `state`.
 | `container/body/control` | 7px (derived: padding + border) / 17px (derived: padding + border) / 7px (derived: padding + border) / 17px (derived: padding + border) | — | — | — | 120px (literal) | radius `radius.sm`; stroke `focus.ring.width` |
 | `container/body/control/caret` | — | — | `control.size.sm.line-box` | `border-width.hairline` | — | — |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=small, state=focus-visible-filled**
 
@@ -293,9 +272,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | 7px (derived: padding + border) / 17px (derived: padding + border) / 7px (derived: padding + border) / 17px (derived: padding + border) | — | — | — | 120px (literal) | radius `radius.sm`; stroke `focus.ring.width` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=small, state=disabled**
 
@@ -304,9 +281,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.075` / `space.200` / `space.075` / `space.200` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=small, state=read-only**
 
@@ -315,9 +290,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.075` / `space.200` / `space.075` / `space.200` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=large, state=rest**
 
@@ -326,9 +299,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.100` / `space.300` / `space.100` / `space.300` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=large, state=hover**
 
@@ -337,9 +308,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.100` / `space.300` / `space.100` / `space.300` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=large, state=filled**
 
@@ -348,9 +317,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.100` / `space.300` / `space.100` / `space.300` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=large, state=focus-visible**
 
@@ -360,9 +327,7 @@ Keyed by `size`, `state`.
 | `container/body/control` | 9px (derived: padding + border) / 25px (derived: padding + border) / 9px (derived: padding + border) / 25px (derived: padding + border) | — | — | — | 120px (literal) | radius `radius.sm`; stroke `focus.ring.width` |
 | `container/body/control/caret` | — | — | `control.size.lg.line-box` | `border-width.hairline` | — | — |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=large, state=focus-visible-filled**
 
@@ -371,9 +336,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | 9px (derived: padding + border) / 25px (derived: padding + border) / 9px (derived: padding + border) / 25px (derived: padding + border) | — | — | — | 120px (literal) | radius `radius.sm`; stroke `focus.ring.width` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=large, state=disabled**
 
@@ -382,9 +345,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.100` / `space.300` / `space.100` / `space.300` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 **size=large, state=read-only**
 
@@ -393,9 +354,7 @@ Keyed by `size`, `state`.
 | `container` | — | `space.100` | — | — | — | build width 320px (literal) |
 | `container/body/control` | `space.100` / `space.300` / `space.100` / `space.300` | — | — | — | 120px (literal) | radius `radius.sm`; stroke `border-width.hairline` |
 | `container/body/control/gripGlyph` | — | — | `icon.size.xs` | `icon.size.xs` | — | — |
-| `container/body/messageRow` | — | `space.100` | — | — | — | — |
-| `container/body/messageRow/messageCell` | `space.100` / — / — / — | — | — | — | — | — |
-| `container/body/messageRow/counterCell` | `space.100` / — / — / — | — | — | — | — | — |
+| `container/body/footer` | `space.100` / — / — / — | `space.100` | — | — | — | — |
 
 ### Type
 
@@ -404,47 +363,44 @@ Keyed by `size`.
 | Members | Part | Text style |
 | --- | --- | --- |
 | size=medium | `container/body/control/placeholder` | `type.body.md.default` |
-| size=medium | `container/body/messageRow/counterCell/counter` | `type.caption.md.default` |
 | size=medium | `container/body/control/value` | `type.body.md.default` |
+| size=medium | `container/body/footer/counterCell/counter` | `type.caption.md.default` |
 | size=small | `container/body/control/placeholder` | `type.body.sm.default` |
-| size=small | `container/body/messageRow/counterCell/counter` | `type.caption.md.default` |
 | size=small | `container/body/control/value` | `type.body.sm.default` |
+| size=small | `container/body/footer/counterCell/counter` | `type.caption.md.default` |
 | size=large | `container/body/control/placeholder` | `type.body.lg.default` |
-| size=large | `container/body/messageRow/counterCell/counter` | `type.caption.md.default` |
 | size=large | `container/body/control/value` | `type.body.lg.default` |
+| size=large | `container/body/footer/counterCell/counter` | `type.caption.md.default` |
 
 ### Color
 
-Keyed by `status`, `state`.
+Keyed by `status`, `footer`, `state`.
 
-**status=default, state=rest**
+**status=default, footer=none, state=rest**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.field.border.rest` | — | — |
 | `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=default, state=hover**
+**status=default, footer=none, state=hover**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.field.border.hover` | — | — |
 | `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=default, state=filled**
+**status=default, footer=none, state=filled**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.field.border.rest` | — | — |
 | `container/body/control/value` | — | — | `color.text.primary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=default, state=focus-visible**
+**status=default, footer=none, state=focus-visible**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
@@ -452,63 +408,241 @@ Keyed by `status`, `state`.
 | `container/body/control/caret` | `color.text.primary` | — | — | — |
 | `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=default, state=focus-visible-filled**
+**status=default, footer=none, state=focus-visible-filled**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.focus` | — | — |
 | `container/body/control/value` | — | — | `color.text.primary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=default, state=disabled**
+**status=default, footer=none, state=disabled**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
 | `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.disabled.text` | — |
 
-**status=default, state=read-only**
+**status=default, footer=none, state=read-only**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.field.border.rest` | — | — |
 | `container/body/control/value` | — | — | `color.text.primary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=error, state=rest**
+**status=default, footer=message, state=rest**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.field.border.rest` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=default, footer=message, state=hover**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.field.border.hover` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=default, footer=message, state=filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.field.border.rest` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=default, footer=message, state=focus-visible**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.focus` | — | — |
+| `container/body/control/caret` | `color.text.primary` | — | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=default, footer=message, state=focus-visible-filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.focus` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=default, footer=message, state=disabled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
+| `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
+
+**status=default, footer=message, state=read-only**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.field.border.rest` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=default, footer=count, state=rest**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.field.border.rest` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=default, footer=count, state=hover**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.field.border.hover` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=default, footer=count, state=filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.field.border.rest` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=default, footer=count, state=focus-visible**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.focus` | — | — |
+| `container/body/control/caret` | `color.text.primary` | — | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=default, footer=count, state=focus-visible-filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.focus` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=default, footer=count, state=disabled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
+| `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
+| `container/body/footer/counterCell/counter` | — | — | `color.disabled.text` | — |
+
+**status=default, footer=count, state=read-only**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.field.border.rest` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=default, footer=both, state=rest**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.field.border.rest` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=default, footer=both, state=hover**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.field.border.hover` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=default, footer=both, state=filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.field.border.rest` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=default, footer=both, state=focus-visible**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.focus` | — | — |
+| `container/body/control/caret` | `color.text.primary` | — | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=default, footer=both, state=focus-visible-filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.focus` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=default, footer=both, state=disabled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
+| `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
+| `container/body/footer/counterCell/counter` | — | — | `color.disabled.text` | — |
+
+**status=default, footer=both, state=read-only**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.field.border.rest` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=error, footer=none, state=rest**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
 | `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=error, state=hover**
+**status=error, footer=none, state=hover**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
 | `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=error, state=filled**
+**status=error, footer=none, state=filled**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
 | `container/body/control/value` | — | — | `color.text.primary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=error, state=focus-visible**
+**status=error, footer=none, state=focus-visible**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
@@ -516,63 +650,241 @@ Keyed by `status`, `state`.
 | `container/body/control/caret` | `color.text.primary` | — | — | — |
 | `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=error, state=focus-visible-filled**
+**status=error, footer=none, state=focus-visible-filled**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
 | `container/body/control/value` | — | — | `color.text.primary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=error, state=disabled**
+**status=error, footer=none, state=disabled**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
 | `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.disabled.text` | — |
 
-**status=error, state=read-only**
+**status=error, footer=none, state=read-only**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
 | `container/body/control/value` | — | — | `color.text.primary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=warning, state=rest**
+**status=error, footer=message, state=rest**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=error, footer=message, state=hover**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=error, footer=message, state=filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=error, footer=message, state=focus-visible**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/caret` | `color.text.primary` | — | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=error, footer=message, state=focus-visible-filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=error, footer=message, state=disabled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
+| `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
+
+**status=error, footer=message, state=read-only**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=error, footer=count, state=rest**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=error, footer=count, state=hover**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=error, footer=count, state=filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=error, footer=count, state=focus-visible**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/caret` | `color.text.primary` | — | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=error, footer=count, state=focus-visible-filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=error, footer=count, state=disabled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
+| `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
+| `container/body/footer/counterCell/counter` | — | — | `color.disabled.text` | — |
+
+**status=error, footer=count, state=read-only**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=error, footer=both, state=rest**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=error, footer=both, state=hover**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=error, footer=both, state=filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=error, footer=both, state=focus-visible**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/caret` | `color.text.primary` | — | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=error, footer=both, state=focus-visible-filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=error, footer=both, state=disabled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
+| `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
+| `container/body/footer/counterCell/counter` | — | — | `color.disabled.text` | — |
+
+**status=error, footer=both, state=read-only**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.danger` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=warning, footer=none, state=rest**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
 | `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=warning, state=hover**
+**status=warning, footer=none, state=hover**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
 | `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=warning, state=filled**
+**status=warning, footer=none, state=filled**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
 | `container/body/control/value` | — | — | `color.text.primary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=warning, state=focus-visible**
+**status=warning, footer=none, state=focus-visible**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
@@ -580,63 +892,241 @@ Keyed by `status`, `state`.
 | `container/body/control/caret` | `color.text.primary` | — | — | — |
 | `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=warning, state=focus-visible-filled**
+**status=warning, footer=none, state=focus-visible-filled**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
 | `container/body/control/value` | — | — | `color.text.primary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=warning, state=disabled**
+**status=warning, footer=none, state=disabled**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
 | `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.disabled.text` | — |
 
-**status=warning, state=read-only**
+**status=warning, footer=none, state=read-only**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
 | `container/body/control/value` | — | — | `color.text.primary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=success, state=rest**
+**status=warning, footer=message, state=rest**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=warning, footer=message, state=hover**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=warning, footer=message, state=filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=warning, footer=message, state=focus-visible**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/caret` | `color.text.primary` | — | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=warning, footer=message, state=focus-visible-filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=warning, footer=message, state=disabled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
+| `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
+
+**status=warning, footer=message, state=read-only**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=warning, footer=count, state=rest**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=warning, footer=count, state=hover**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=warning, footer=count, state=filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=warning, footer=count, state=focus-visible**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/caret` | `color.text.primary` | — | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=warning, footer=count, state=focus-visible-filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=warning, footer=count, state=disabled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
+| `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
+| `container/body/footer/counterCell/counter` | — | — | `color.disabled.text` | — |
+
+**status=warning, footer=count, state=read-only**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=warning, footer=both, state=rest**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=warning, footer=both, state=hover**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=warning, footer=both, state=filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=warning, footer=both, state=focus-visible**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/caret` | `color.text.primary` | — | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=warning, footer=both, state=focus-visible-filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=warning, footer=both, state=disabled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
+| `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
+| `container/body/footer/counterCell/counter` | — | — | `color.disabled.text` | — |
+
+**status=warning, footer=both, state=read-only**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.warning` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=none, state=rest**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
 | `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=success, state=hover**
+**status=success, footer=none, state=hover**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
 | `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=success, state=filled**
+**status=success, footer=none, state=filled**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
 | `container/body/control/value` | — | — | `color.text.primary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=success, state=focus-visible**
+**status=success, footer=none, state=focus-visible**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
@@ -644,49 +1134,228 @@ Keyed by `status`, `state`.
 | `container/body/control/caret` | `color.text.primary` | — | — | — |
 | `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=success, state=focus-visible-filled**
+**status=success, footer=none, state=focus-visible-filled**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
 | `container/body/control/value` | — | — | `color.text.primary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
 
-**status=success, state=disabled**
+**status=success, footer=none, state=disabled**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
 | `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.disabled.text` | — |
 
-**status=success, state=read-only**
+**status=success, footer=none, state=read-only**
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
 | `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
 | `container/body/control/value` | — | — | `color.text.primary` | — |
 | `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
-| `container/body/messageRow/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=message, state=rest**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=success, footer=message, state=hover**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=success, footer=message, state=filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=success, footer=message, state=focus-visible**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/caret` | `color.text.primary` | — | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=success, footer=message, state=focus-visible-filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=success, footer=message, state=disabled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
+| `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
+
+**status=success, footer=message, state=read-only**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+
+**status=success, footer=count, state=rest**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=count, state=hover**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=count, state=filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=count, state=focus-visible**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/caret` | `color.text.primary` | — | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=count, state=focus-visible-filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=count, state=disabled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
+| `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
+| `container/body/footer/counterCell/counter` | — | — | `color.disabled.text` | — |
+
+**status=success, footer=count, state=read-only**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=both, state=rest**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=both, state=hover**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=both, state=filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=both, state=focus-visible**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/caret` | `color.text.primary` | — | — | — |
+| `container/body/control/placeholder` | — | — | `color.text.secondary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=both, state=focus-visible-filled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
+
+**status=success, footer=both, state=disabled**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.disabled.fill` | `color.disabled.border` | — | — |
+| `container/body/control/placeholder` | — | — | `color.disabled.on-fill` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.disabled.on-fill` |
+| `container/body/footer/counterCell/counter` | — | — | `color.disabled.text` | — |
+
+**status=success, footer=both, state=read-only**
+
+| Part | Fill | Stroke | Ink | Icon |
+| --- | --- | --- | --- | --- |
+| `container/body/control` | `color.field.fill` | `color.border.success` | — | — |
+| `container/body/control/value` | — | — | `color.text.primary` | — |
+| `container/body/control/gripGlyph` | — | — | — | `color.icon.secondary` |
+| `container/body/footer/counterCell/counter` | — | — | `color.text.secondary` | — |
 
 ### Nesting and properties
 
 - `container/label` nests `field-label` at `size=medium, emphasis=primary, weight=regular, state=rest`; `state=disabled` takes `state=disabled`; follows `size`; exposes `emphasis`, `weight`
 - `container/body/control/gripGlyph` nests `icon/resize-grip`
-- `container/body/messageRow/messageCell/message` nests `field-message` at `status=default`; follows `status`
+- `container/body/footer/messageCell/message` nests `field-message` at `status=default`; follows `status`
 
 | Property | Type | Default |
 | --- | --- | --- |
 | `placeholder` | text | `Placeholder` |
-| `count` | text | `0 / 200` |
 | `value` | text | `Entered text` |
+| `count` | text | `0 / 200` |
 | `resize handle` | boolean | `true` |
-| `message` | boolean | `false` |
-| `character count` | boolean | `false` |
 
 ---
 

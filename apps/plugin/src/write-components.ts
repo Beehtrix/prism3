@@ -2816,6 +2816,16 @@ const writeComponentSet = async (
       parts?.set(c.name, kid);
       byPart.set(c.name, kid);
       if (held.has(kid)) continue;
+      // BACK IN THE FLOW (#5419): a child reused in place keeps every property an earlier build gave it, a lift out of
+      // the flow included. Every pass below lifts a child its plan names and none puts one back, so a Button whose
+      // icons were "Locked to edges" kept them pinned after the brand moved them next to the label. A reused child the
+      // plan lifts by none of the six (the edge pin, the next-start caret, the ring's inset, the centered overlay, the
+      // corner pin, the foot pin) goes back in the flow, its constraints Figma's default. Read back like the lifts.
+      if (kid === cand && kid.layoutPositioning === 'ABSOLUTE' && !(c.pin || c.atNextStart || c.absoluteInset || c.absoluteCenter || c.cornerInset || c.footPin)) {
+        kid.layoutPositioning = 'AUTO';
+        kid.constraints = { horizontal: 'MIN', vertical: 'MIN' };
+        if (kid.layoutPositioning !== 'AUTO') misses.push(`${c.name}.layoutPositioning -> DISCARDED (set AUTO, reads ${String(kid.layoutPositioning)}; the plan leaves it in the flow)`);
+      }
       if (c.absoluteInset) absolutes.push([c, kid]);
       if (c.absoluteCenter) centered.push([c, kid]);
       // A PINNED child (#1667) leaves the flow the moment it is appended, so it never counts in the hug and
@@ -3317,6 +3327,13 @@ const writeComponentSet = async (
       if (!entry.accept) for (const p of entry.keep) {
         if (prior?.tint?.[p] !== undefined) now.tint = { ...(now.tint ?? {}), [p]: prior.tint[p] };
         else if (now.tint?.[p] !== undefined) { const { [p]: _gone, ...rest } = now.tint; now.tint = Object.keys(rest).length ? rest : undefined; }
+      }
+      // And a node's field digest (#5389, #5266): the edit recorded as built would make the next check name no field.
+      // A prior path with no digest under this `fv` (an earlier record's) keeps none, so it still says so.
+      if (!entry.accept && now.fields) for (const p of entry.keep) {
+        const was = prior?.fv === now.fv ? prior?.fields?.[p] : undefined;
+        if (was !== undefined) now.fields[p] = was;
+        else delete now.fields[p];
       }
       m.setSharedPluginData?.(NS, BASELINE_KEY, JSON.stringify({ ...now, ...(m.id ? { id: String(m.id) } : {}) }));
     } catch (err) { return `${mName}.asBuilt -> NOT RECORDED (${failureDetail(err)})`; }

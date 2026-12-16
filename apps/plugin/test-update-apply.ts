@@ -298,9 +298,9 @@ import { dueOf } from './src/as-built-ledger';
 import { EXECUTOR_REACH, reaches } from './src/executor-reach';
 import { EXECUTOR_REVISION } from './src/executor-revision';
 import { materializeForBrand } from './src/brand-def';
-import { BASELINE_KEY, UPDATING_KEY } from './src/member-baseline';
+import { BASELINE_KEY, FIELDS_V, UPDATING_KEY } from './src/member-baseline';
 import { figmaInstances, fixHostMethods, makeShim, STYLE_FONT, type Node, type Page } from './component-shim';
-import { adoptMembers, breakingClause, breakingLine, breakingOf, breaksConsumers, consumerLines, breakingSection, breakingSummary, captureBaselines, checkedSetOf, dryRunSet, hostPorts, previewLine, previewUpdate, previewVerdict, readSetView, readSingleView, type Breaking, type UpdateHost, type UpdateTarget } from './src/update-plan';
+import { adoptMembers, causeSink, breakingClause, breakingLine, breakingOf, breaksConsumers, consumerLines, breakingSection, breakingSummary, captureBaselines, checkedSetOf, dryRunSet, hostPorts, previewLine, previewUpdate, previewVerdict, readSetView, readSingleView, type Breaking, type UpdateHost, type UpdateTarget } from './src/update-plan';
 import { drawnFaults, faultLine, varsById } from './src/drawn';
 import { BASELINE_V, baselineOf, resetStyleNames, snapshotMember } from './src/member-baseline';
 import { applyUpdate, applyVerdict as applyVerdictOf, fallbackLine, fontMissHead, ledgerAfter, previewHashOf, namesMember, DEPRECATED_MARK, RETAINED_KEY, nestedFirst, changedSets, type ApplyHost } from './src/update-apply';
@@ -912,6 +912,88 @@ for (const [tag, change] of [
   const post = (await previewUpdate(w.file, targets)).sets[0];
   ok(res.outcomes[0]?.updated.includes(String(m.name)) && post.handEdits.length === 1 && post.handEdits[0].member === m.name && post.handEdits[0].path === 'items/item2',
     `#4070 nested/kept still reported: kept by an update that rewrote the member, the edit is still reported (${JSON.stringify(post.handEdits)})`);
+}
+
+/* ── #5389: an earlier record, upgraded and rewritten by Update ─────────────────────────────────────────────── */
+// A record from before #3474 holds whole hashes only. Update stores such a record upgraded on every path proven as
+// recorded, BEFORE its first set is written, so a nested set it writes later in the run is no hand edit on the members
+// that nest it; and every member it writes gets its record rewritten off the host, in the current format, so the
+// next check is clean. Mutations: the pre-pass before the first write dropped (`update-apply.ts`) → `#5389/nested`;
+// `finishUpdated`'s record write dropped → `#5389/update wrote it`, `#5389/overwritten`; its field-digest keep dropped
+// → `#5389/kept names its field`.
+section('#5389 earlier record — Update upgrades it before its first write, and rewrites it on every member it writes');
+const earlierRecord = (m: Node): void => {
+  const { own: _o, tint: _t, inst: _i, fields: _f, fv: _v, ...earlier } = JSON.parse(pdOfMember(m, BASELINE_KEY)) as Record<string, unknown>;
+  (m.setSharedPluginData as (a: string, b: string, c: string) => void)(NS, BASELINE_KEY, JSON.stringify(earlier));
+};
+const recordOf = (m: Node) => JSON.parse(pdOfMember(m, BASELINE_KEY)) as { nodes: Record<string, string>; fields?: Record<string, string>; fv?: number; inst?: Record<string, string> };
+{
+  // THE NESTED SET, WRITTEN IN THE SAME RUN: List.Item's gap moves, so Update rewrites it, and every List member's
+  // instances read the new gap through. List itself has nothing to do.
+  const w = await nestedWorld();
+  for (const m of membersOf(w.lists)) earlierRecord(m);
+  const was = new Map(membersOf(w.lists).map((m) => [String(m.name), recordOf(m)] as const));
+  const before = (await previewUpdate(w.file, [{ def: 'list', plans: w.list }])).sets[0];
+  ok(w.misses.length === 0 && before.counts.current === 12 && before.handEdits.length === 0, `#5389 nested premise: 12 earlier List records read current (${JSON.stringify(before.counts)})`);
+  const items = plansOf('list-item').map((p) => { const q = JSON.parse(JSON.stringify(p)) as AnatomyPlan; (q.root.bound as Record<string, string>).itemSpacing = 'space/999'; return q; });
+  const targets = [{ def: 'list-item', plans: items }, { def: 'list', plans: w.list }];
+  const pre = await previewUpdate(w.file, targets);
+  const res = await applyUpdate(w.file, w.api as any, targets, previewHashOf(pre));
+  const moved = await Promise.all(membersOf(w.lists).map(async (m) => baselineOf(await snapshotMember(m)).nodes['items/item1'] !== was.get(String(m.name))!.nodes['items/item1']));
+  ok((res.outcomes.find((o) => o.def === 'list-item')?.updated.length ?? 0) > 0 && moved.every(Boolean),
+    `#5389 nested premise: Update rewrote List.Item, and the change reaches every List member's whole hash (${moved.filter(Boolean).length} of 12)`);
+  const after = (await previewUpdate(w.file, [{ def: 'list', plans: w.list }])).sets[0];
+  ok(after.counts.current === 12 && after.handEdits.length === 0 && res.upgraded === 12 && membersOf(w.lists).every((m) => recordOf(m).fv === FIELDS_V && !!recordOf(m).inst?.['items/item1']),
+    `#5389/nested: upgraded before List.Item was written, every List member reads current after it (${JSON.stringify(after.counts)}, ${res.upgraded} upgraded; ${JSON.stringify([...new Set(after.handEdits.map((h) => h.path))])})`);
+}
+{
+  // THE UPDATE WRITES THE VALUE: the plan moves the root's counter alignment, on members with earlier records. Each is
+  // written, and its record rewritten off the host, so nothing it wrote reads as a hand edit after.
+  const w = await world(TAG);
+  for (const m of membersOf(w.set())) earlierRecord(m);
+  const next = w.plans.map((p) => { const q = JSON.parse(JSON.stringify(p)) as AnatomyPlan; (q.root as { counterAxisAlignItems?: string }).counterAxisAlignItems = 'MAX'; return q; });
+  const targets = [{ def: TAG, plans: next }];
+  const { pre, res } = await confirm(w, targets);
+  ok(pre.sets[0].counts.update === 45 && res.outcomes[0]?.updated.length === 45 && membersOf(w.set()).every((m) => m.counterAxisAlignItems === 'MAX'),
+    `#5389 premise: the plan's alignment is written on all 45 members (${JSON.stringify(pre.sets[0].counts)})`);
+  const post = (await previewUpdate(w.host, targets)).sets[0];
+  ok(post.counts.current === 45 && post.handEdits.length === 0 && membersOf(w.set()).every((m) => recordOf(m).fv === FIELDS_V && !!recordOf(m).fields?.['.']),
+    `#5389/update wrote it: every member Update wrote has its record rewritten in the current format, and the next check is clean (${JSON.stringify(post.counts)}, ${post.handEdits.length} edits)`);
+}
+{
+  // OVERWRITTEN: a real edit under an earlier record, overwritten by an update. Its record is rewritten off the host.
+  const w = await world(TAG, plansOf(TAG), { extraVars: ['space/999'] });
+  for (const m of membersOf(w.set())) earlierRecord(m);
+  const m = membersOf(w.set())[2];
+  const row = childNamed(m, 'content');
+  row.counterAxisAlignItems = row.counterAxisAlignItems === 'MAX' ? 'MIN' : 'MAX';
+  const targets = [{ def: TAG, plans: moveGap(w.plans) }];
+  const pre = await previewUpdate(w.host, targets);
+  ok(pre.sets[0].handEdits.length === 1 && pre.sets[0].handEdits[0].member === m.name, `#5389 premise: the edit reads, on its member (${JSON.stringify(pre.sets[0].handEdits)})`);
+  const res = await applyUpdate(w.host, w.api as any, targets, previewHashOf(pre), { choices: { handEdits: 'overwrite' } });
+  const post = (await previewUpdate(w.host, targets)).sets[0];
+  ok(applyVerdict(res).ok && res.outcomes[0]?.updated.includes(String(m.name)) && post.counts.current === 45 && post.handEdits.length === 0 && recordOf(m).fields?.content !== undefined,
+    `#5389/overwritten: the overwritten member's record is rewritten, and the next check is clean (${JSON.stringify(post.counts)}, ${JSON.stringify(post.handEdits)})`);
+}
+{
+  // KEPT, ON A CURRENT RECORD: the edit kept by an update that rewrote its member keeps its field digest, so the next
+  // check still names the field (#5266), never "no recorded field differs".
+  const w = await world(TAG);
+  const m = membersOf(w.set())[2];
+  const row = childNamed(m, 'content');
+  row.counterAxisAlignItems = row.counterAxisAlignItems === 'MAX' ? 'MIN' : 'MAX';
+  const next = w.plans.map((p) => { const q = JSON.parse(JSON.stringify(p)) as AnatomyPlan; (q.root as { counterAxisAlignItems?: string }).counterAxisAlignItems = 'MAX'; return q; });
+  const targets = [{ def: TAG, plans: next }];
+  const { res } = await confirm(w, targets);
+  causeSink.seen.clear();
+  const lines: string[] = [];
+  const was = causeSink.log;
+  causeSink.log = (l) => lines.push(l);
+  const post = (await previewUpdate(w.host, targets)).sets[0];
+  causeSink.log = was;
+  const line = lines.find((l) => l.includes(`› ${m.name} › content:`)) ?? '';
+  ok(res.outcomes[0]?.kept.some((k) => k.member === m.name && k.path === 'content') && post.handEdits.length === 1 && /› content: counterAxisAlignItems — compared by nodes$/.test(line),
+    `#5389/kept names its field: a kept edit's next check names the field it moved (${line})`);
 }
 
 /* ── #4470: a theme's type family is not a hand edit on the members ─────────────────────────────────────────────── */
@@ -3984,7 +4066,8 @@ section('grid — a set laid out in another axis order reads its members as move
     return figmaAnatomySet(d as never, { swapTarget: SWAP_TARGET });
   };
   const at = (set: Node): Map<string, string> => new Map(membersOf(set).map((m) => [String(m.name), `${m.x},${m.y}`] as const));
-  for (const [id, n, axis] of [['button', 576, 'x'], ['icon-button', 216, 'x'], ['select', 56, 'y'], ['textarea', 56, 'y']] as const) {
+  // Textarea's 56 × its four `footer` values (#5424): 224.
+  for (const [id, n, axis] of [['button', 576, 'x'], ['icon-button', 216, 'x'], ['select', 56, 'y'], ['textarea', 224, 'y']] as const) {
     const along = axis === 'x' ? 'state' : 'size';
     const plans = plansOf(id);
     const w = await world(id, reordered(id, along));
@@ -5626,9 +5709,10 @@ section('field style — a field set built in one Field style is redrawn in plac
       const ringsBefore = [...before.members.values()].filter((b) => [...b.kids.keys()].some((k) => RING.test(k))).length;
       const ringsAfter = [...after.members.values()].filter((b) => [...b.kids.keys()].some((k) => RING.test(k))).length;
       ok(lost.length === 0 && JSON.stringify(after.set) === JSON.stringify(before.set), `field style/${tag} in place: the set, every member and every node under it keep their keys and ids${dropsRing ? ', but for the ring Outline does not draw' : ''} (${lost.slice(0, 2).join('; ') || 'all kept'})`);
-      // 24 = 3 sizes × 4 statuses × the 2 focus states, typed.
-      ok(dropsRing ? ringsBefore === 24 && ringsAfter === 0 : ringsBefore === 0 && ringsAfter === 24,
-        `field style/${tag} ring (#3399): the focus ring is on all 24 focus members under underline and on none under outline (before ${ringsBefore}, after ${ringsAfter})`);
+      // 24 = 3 sizes × 4 statuses × the 2 focus states, typed; textarea's × its 4 `footer` values (#5424), 96.
+      const FOCUS = id === 'textarea' ? 96 : 24;
+      ok(dropsRing ? ringsBefore === FOCUS && ringsAfter === 0 : ringsBefore === 0 && ringsAfter === FOCUS,
+        `field style/${tag} ring (#3399): the focus ring is on all ${FOCUS} focus members under underline and on none under outline (before ${ringsBefore}, after ${ringsAfter})`);
       // THE WASH (#2774, then #2926): until #2926 an outline hover washed and had to draw translucent; since #2926 no
       // field washes under either style, so no plan asks for one in either direction.
       const washed = to.filter((p) => /\/overlay\//.test(String(findPart(p.root as unknown as Node, 'control')?.paints?.fills ?? ''))).map((p) => planComponentName(p));
@@ -6672,25 +6756,28 @@ section("label dims — a field built while its label read at rest on every memb
     const w = await world(id, old, { fileSets: [{ name: 'field-label', variants: LABEL_MEMBERS }], componentProps });
     const members = membersOf(w.set());
     const disabled = (m: Node): boolean => String(m.name).split(', ').includes('state=disabled');
-    ok(members.length === 84 && members.filter(disabled).length === 12 && members.every((m) => stateOf(labelOf(m)) === 'rest'),
-      `premise: the ${id} file holds 84 members, 12 disabled, each label instancing FieldLabel at state=rest (${members.length}; ${[...new Set(members.map((m) => stateOf(labelOf(m))))].join(', ')})`);
+    // Textarea's set is the others' × its four `footer` values (#5424).
+    const k = id === 'textarea' ? 4 : 1;
+    const [ALL, DIS, REST] = [84 * k, 12 * k, 72 * k];
+    ok(members.length === ALL && members.filter(disabled).length === DIS && members.every((m) => stateOf(labelOf(m)) === 'rest'),
+      `premise: the ${id} file holds ${ALL} members, ${DIS} disabled, each label instancing FieldLabel at state=rest (${members.length}; ${[...new Set(members.map((m) => stateOf(labelOf(m))))].join(', ')})`);
     const labelIds = new Map(members.map((m) => [String(m.name), String(labelOf(m)?.id)] as const));
     const before = identityOf(w.set());
     const { pre, res } = await confirm(w, [{ def: id, plans: planned }]);
     const p = pre.sets[0];
-    ok(p.counts.update === 12 && p.counts.current === 72 && p.counts.add + p.counts.drop === 0 && !p.blockers.length && !p.replacements.length,
-      `${id} label/dry run: the 12 disabled members read update, the other 72 current, nothing added, dropped or replaced (${JSON.stringify(p.counts)}; ${p.replacements.length} replacements)`);
+    ok(p.counts.update === DIS && p.counts.current === REST && p.counts.add + p.counts.drop === 0 && !p.blockers.length && !p.replacements.length,
+      `${id} label/dry run: the ${DIS} disabled members read update, the other ${REST} current, nothing added, dropped or replaced (${JSON.stringify(p.counts)}; ${p.replacements.length} replacements)`);
     const v = applyVerdict(res);
     ok(v.ok, `${id} label/verdict: ${v.headline} (${v.lines.slice(0, 2).join(' | ').slice(0, 240)})`);
     const wrong = membersOf(w.set()).filter((m) => stateOf(labelOf(m)) !== (disabled(m) ? 'disabled' : 'rest')).map((m) => `${String(m.name)}=${stateOf(labelOf(m))}`);
-    ok(wrong.length === 0, `${id} label/dimmed: the label instances FieldLabel at state=disabled on the 12 disabled members and at state=rest on the 72 others (${wrong.length} off: ${wrong.slice(0, 2).join('; ')})`);
+    ok(wrong.length === 0, `${id} label/dimmed: the label instances FieldLabel at state=disabled on the ${DIS} disabled members and at state=rest on the ${REST} others (${wrong.length} off: ${wrong.slice(0, 2).join('; ')})`);
     const after = identityOf(w.set());
     const moved = membersOf(w.set()).filter((m) => String(labelOf(m)?.id) !== labelIds.get(String(m.name))
       || after.members.get(String(m.name))?.key !== before.members.get(String(m.name))?.key).map((m) => String(m.name));
     ok(moved.length === 0 && JSON.stringify(after.set) === JSON.stringify(before.set),
-      `${id} label/in place: the set, every member's key and every label instance's id are kept, so the label was swapped, not rebuilt (${moved.slice(0, 2).join('; ') || 'all 84'})`);
+      `${id} label/in place: the set, every member's key and every label instance's id are kept, so the label was swapped, not rebuilt (${moved.slice(0, 2).join('; ') || `all ${ALL}`})`);
     const post = (await previewUpdate(w.host, [{ def: id, plans: planned }])).sets[0];
-    ok(post.counts.current === 84, `${id} label/current: the next dry run reads all 84 current (${JSON.stringify(post.counts)})`);
+    ok(post.counts.current === ALL, `${id} label/current: the next dry run reads all ${ALL} current (${JSON.stringify(post.counts)})`);
   }
 }
 
@@ -7357,7 +7444,8 @@ section('message default off — Update flips the set\'s `message` default to of
   // typed here as the old file's value, never read off the def, which now says false.
   const LABEL_MEMBERS = ['medium', 'small', 'large'].flatMap((size) => ['primary', 'secondary'].flatMap((emphasis) => ['regular', 'bold'].flatMap((weight) =>
     ['rest', 'disabled'].map((state) => `size=${size}, emphasis=${emphasis}, weight=${weight}, state=${state}`))));
-  for (const id of ['text-field', 'password-field', 'select', 'textarea']) {
+  // Textarea left the list with #5424: its message is a `footer` value, not a switch (the engine test holds it off by default).
+  for (const id of ['text-field', 'password-field', 'select']) {
     const d = componentDefs.find((x) => x.id === id)!;
     const fp = d.figmaProperties!;
     const oldDef = { ...d, figmaProperties: { ...fp, booleans: { ...fp.booleans, showMessage: { ...fp.booleans!.showMessage, default: true } } } };

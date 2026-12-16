@@ -372,7 +372,7 @@ section('status');
   // here (never AGENT_COMMANDS): the file's link record, the panel's state and `status` all name them.
   const release = ['status', 'apply-theme', 'build-components', 'file-setup', 'style-guide', 'prune', 'readback', 'update-components', 'update-file',
     'capture-baseline', 'adopt-members', 'draw-specs', 'inspect', 'component-keys', 'audit-frames', 'snapshot', 'activity', 'panels-clean',
-    'context', 'set-override', 'add-queue', 'updates-off', 'panels-add', 'style-guide-select', 'set-properties'];
+    'context', 'set-override', 'add-queue', 'updates-off', 'panels-add', 'style-guide-select', 'set-properties', 'swap-instances', 'restyle-text'];
   for (const [build, dev, want] of [['dev', true, [...release, 'run-code', 'scan-facts']], ['release', false, [...release, 'scan-facts']]] as const) {
     g.PRISM3_DEV = dev;
     const { id: sid } = await send('status', {}, `cmds-${build}`);
@@ -1078,11 +1078,21 @@ section('layer-edits — the agent\'s node writes are one operation, "Layer edit
     componentProperties: { 'Label#1:0': { type: 'TEXT', value: 'Pay' } } as Record<string, { type: string; value: unknown }>,
     setProperties(p: Record<string, unknown>) { for (const [key, v] of Object.entries(p)) this.componentProperties[key] = { ...this.componentProperties[key], value: v }; },
   };
+  // #5316 part 2: what swap-instances and restyle-text write in this file: the Button swapped to a local Pill, and a
+  // text layer whose font is the one local text style's.
+  const pill = { id: 'LC2', type: 'COMPONENT', name: 'Pill', key: 'k-pill', width: 80, height: 28, parent: page };
+  let swappedTo: string | null = null;
+  Object.assign(inst, { width: 120, height: 40, swapComponent(c: { id: string }) { swappedTo = c.id; } });
+  const label = {
+    id: 'LT1', type: 'TEXT', name: 'Label', parent: page, characters: 'Pay', fontName: { family: 'Inter', style: 'Regular' }, fontSize: 16, textStyleId: '',
+    async setTextStyleIdAsync(sid: string) { this.textStyleId = sid; },
+  };
+  const joined = { LC2: pill, LT1: label };
   const versions: string[] = [];
   const savedHost = { getNodeByIdAsync: host.getNodeByIdAsync, saveVersionHistoryAsync: host.saveVersionHistoryAsync, getLocalTextStylesAsync: host.getLocalTextStylesAsync, loadFontAsync: host.loadFontAsync };
   // The guard's first read is the layer: holding it holds the write mid-run, before anything is written.
   Object.assign(host, {
-    getNodeByIdAsync: async (id: string) => { if (gate) await gate; return id === inst.id ? inst : null; },
+    getNodeByIdAsync: async (id: string) => { if (gate) await gate; return id === inst.id ? inst : (joined as Record<string, unknown>)[id] ?? null; },
     saveVersionHistoryAsync: async (t: string) => { versions.push(t); return { id: 'v-le' }; },
   });
   const hold = (): (() => Promise<void>) => {
@@ -1134,6 +1144,36 @@ section('layer-edits — the agent\'s node writes are one operation, "Layer edit
   posted.length = 0;
   await toUi({ type: 'file-setup' });
   ok(!posted.some((m) => m.type === 'refused') && posted.some((m) => m.type === 'file-setup-result'), 'layer-edits/release: once the run ends, the panel\'s file setup runs');
+
+  // #5316 part 2: SWAP-INSTANCES AND RESTYLE-TEXT JOIN IT. Each, while it runs, holds the file as Layer edits: the
+  // panel's file setup is refused naming Layer edits and does not run; once it ends, the row is Layer edits' and the
+  // panel's write runs. The commands and their row lines are typed here. MUTATION: either route calling its write
+  // itself instead of through `a.layerEdits` → `layer-edits/joins (<cmd>)` fails by name.
+  Object.assign(host, { getLocalTextStylesAsync: async () => [{ id: 'S:lt', name: 'Body/md', type: 'TEXT', fontName: { family: 'Inter', style: 'Regular' }, fontSize: 16 }], loadFontAsync: async () => undefined });
+  const JOINS: Array<[string, unknown, string, () => boolean]> = [
+    ['swap-instances', { version: 'Before swap', swaps: [{ id: 'LE1', to: { localId: 'LC2' } }] }, "LE1 · component: Couldn't read → Pill", () => swappedTo === 'LC2'],
+    ['restyle-text', { version: 'Before restyle', mode: 'match-style', ids: ['LT1'] }, 'LT1 · textStyle: No style → Body/md', () => label.textStyleId === 'S:lt'],
+  ];
+  for (const [cmd, jargs, line, landed] of JOINS) {
+    posted.length = 0; notices.length = 0;
+    const releaseJ = hold();
+    const jgo = await send(cmd, jargs, `le-join-${cmd}`);
+    await tick();
+    await toUi({ type: 'file-setup' });
+    const held = posted.filter((m) => m.type === 'refused');
+    ok(held.length === 1 && JSON.stringify(held[0]) === want('file-setup') && !posted.some((m) => m.type === 'file-setup-result')
+      && notices.length === 1 && notices[0].message === `Agent running ${LAYER} — closing Prism3 now stops it partway.`,
+      `layer-edits/joins (${cmd}): while it runs, the panel's file setup is refused naming Layer edits, and the canvas names Layer edits (${JSON.stringify({ held, notices })})`);
+    await releaseJ();
+    for (let i = 0; i < 400 && timers.size === 0; i++) await settle();
+    const jr = (await read(jgo.id)) as AgentResult;
+    const jrow = posted.filter((m) => m.type === 'layer-edits-result');
+    ok(jr.ok === true && jr.result?.verdict === null && landed() && jrow.length === 1 && jrow[0].ok === true && JSON.stringify(jrow[0].lines) === JSON.stringify([line]),
+      `layer-edits/joins (${cmd}): it ran, the agent got no verdict, and the panel got one Layer edits row (${JSON.stringify({ ok: jr.ok, err: jr.error, jrow })})`);
+    posted.length = 0;
+    await toUi({ type: 'file-setup' });
+    ok(!posted.some((m) => m.type === 'refused') && posted.some((m) => m.type === 'file-setup-result'), `layer-edits/joins (${cmd}): once it ends, the panel's file setup runs`);
+  }
 
   // A NODE WRITE THAT THROWS (review of #5338, M1 and S2): through the real `ACTIONS.layerEdits`, a plain Error (a failed
   // version save) and a `GuardBreach` (which can come after earlier edits landed). Each rethrows, so the agent's result
@@ -2116,9 +2156,61 @@ section('reads — inspect, component-keys, audit-frames, snapshot and activity 
       total: Math.min(at0.total + 1, ACTIVITY_KEEP),
       latest: at0.latest + 1,
       running: [],
+      kept: [],
     };
     ok(canon(atRead(got)) === canon(want),
       `activity/agent: an agent's build-components is logged as the agent's run, named by its command — got ${canon(atRead(got)).slice(0, 300)}`);
+  }
+  // #5343 (owner decision, 2026-12-14: Activity shows who ran each run): `activity` reads the History the file keeps
+  // (#5176), as an earlier session, or another person, left it in the file: each run with who ran it and its engine,
+  // newest first, whatever `since` and `limit` say. The record is written to the root as the plugin keeps it, the
+  // expected runs typed here as `readHistory` hands them on (its defaults filled in), and the record removed after.
+  // A record that does not parse reads as no History, and the read still answers. Literal.
+  // (mutations: `kept` dropped from main's `activity` → `activity/kept`, `activity/kept-since`, `activity/kept-corrupt`;
+  // `readHistory`'s `JSON.parse` unguarded AND `keptHistory`'s catch removed → `activity/kept-corrupt`. Either guard alone
+  // keeps the read answering, so dropping one is not caught, by design.)
+  {
+    const SLOT = k('prism3', 'run-history');
+    const was = store.get(SLOT);
+    store.set(SLOT, JSON.stringify({ v: 1, runs: [
+      { op: 'update', kind: 'warn', verdict: 'File updated with a warning', at: '2026-12-14T15:10:00.000Z', took: '1:04', agent: false, by: 'Ana Lopez',
+        summary: null, lines: [], causes: [], steps: [{ title: 'Theme', op: 'apply', state: 'ok', words: '✓ applied', lines: ['12 variables'], causes: [], publish: null }],
+        publish: null, failed: 0, engine: '0.240.0', brand: 'Aurora',
+        rows: [{ group: 'Components out of date', name: 'Button', word: 'Updated', tone: 'ok', tile: { comp: 'button' } }] },
+      { op: 'components', kind: 'ok', verdict: 'Built Badge', at: '2026-12-13T09:00:00.000Z', agent: true, by: 'Someone', lines: ['Built Badge.'], engine: '0.239.0' },
+    ] }));
+    const wantKept = [
+      { op: 'update', kind: 'warn', verdict: 'File updated with a warning', at: '2026-12-14T15:10:00.000Z', took: '1:04', agent: false, by: 'Ana Lopez',
+        summary: null, lines: [], causes: [], steps: [{ title: 'Theme', op: 'apply', state: 'ok', words: '✓ applied', lines: ['12 variables'], causes: [], publish: null }],
+        publish: null, failed: 0, engine: '0.240.0', brand: 'Aurora',
+        rows: [{ group: 'Components out of date', name: 'Button', word: 'Updated', tone: 'ok', tile: { comp: 'button' } }] },
+      { op: 'components', kind: 'ok', verdict: 'Built Badge', at: '2026-12-13T09:00:00.000Z', took: null, agent: true, by: 'Someone',
+        summary: null, lines: ['Built Badge.'], causes: [], steps: [], publish: null, failed: 0, engine: '0.239.0', brand: null, rows: [] },
+    ];
+    const probe = (await run('activity', { limit: 1 })).r.result?.data as { total: number; latest: number; kept?: unknown };
+    ok(canon(probe?.kept) === canon(wantKept),
+      `activity/kept: the History the file keeps is read whole beside this session's runs, each with who ran it and its engine, newest first, a limit of 1 notwithstanding — got ${String(canon(probe?.kept) ?? 'no kept').slice(0, 400)}`);
+    const later = (await run('activity', { since: probe.latest })).r.result?.data as { runs: unknown[]; kept?: unknown };
+    ok(Array.isArray(later?.runs) && later.runs.length === 0 && canon(later?.kept) === canon(wantKept),
+      `activity/kept-since: \`since\` keeps no session run and still lists every kept run, which has no seq (${later?.runs?.length} runs; kept ${String(canon(later?.kept) ?? 'no kept').slice(0, 80)})`);
+    // A RUN KEPT BETWEEN TWO READS (review 7758847248 gap): the panel keeps a finished run (`history-keep`, as History does
+    // when a run ends), and the next `activity` lists it at the head, stamped with who ran it (no Figma user here, so
+    // `Someone`) and this engine, the two earlier runs after it. A `kept` read once and reused would still answer the
+    // earlier list. Literal. (mutation: `kept` cached after the first read → `activity/kept-after-keep`)
+    await toUi({ type: 'history-keep', run: { op: 'components', kind: 'ok', verdict: 'Built Tag', at: '2026-12-15T08:00:00.000Z', agent: false, lines: ['Built Tag.'] } });
+    const after = (await run('activity', {})).r.result?.data as { kept?: unknown };
+    const wantAfter = [
+      { op: 'components', kind: 'ok', verdict: 'Built Tag', at: '2026-12-15T08:00:00.000Z', took: null, agent: false, by: 'Someone',
+        summary: null, lines: ['Built Tag.'], causes: [], steps: [], publish: null, failed: 0, engine: ENGINE_VERSION, brand: null, rows: [] },
+      ...wantKept,
+    ];
+    ok(canon(after?.kept) === canon(wantAfter),
+      `activity/kept-after-keep: a run the panel keeps between two reads is at the head of the next read's \`kept\`, by Someone at this engine, the earlier runs after it — got ${String(canon(after?.kept) ?? 'no kept').slice(0, 300)}`);
+    store.set(SLOT, '{not json');
+    const bad = await run('activity', {});
+    ok(bad.r.ok === true && canon((bad.r.result?.data as { kept?: unknown })?.kept) === canon([]) && bad.writes.length === 0,
+      `activity/kept-corrupt: a History record that does not parse reads as none, the read still answers, and nothing is written (${JSON.stringify(bad.r.error ?? (bad.r.result?.data as { kept?: unknown })?.kept ?? 'no kept')})`);
+    if (was === undefined) store.delete(SLOT); else store.set(SLOT, was);
   }
   // #3300 B: `context/protected` — each protected default, listed exactly, on its own line so a miss names the rule.
   // (mutations: the FINAL test dropped → `context/protected/final`; the walk going inside a locked node →

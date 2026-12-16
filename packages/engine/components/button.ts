@@ -37,6 +37,7 @@
  */
 import { ComponentDef } from '../component-schema';
 import { BUTTON_SPACING } from '../button-spacing';
+import { TILE_GLYPHS } from '../tile-glyphs';
 
 /** One size's spacing entries from `BUTTON_SPACING`, spread beside that size's height and type. */
 export const BUTTON_SPACING_AT = Object.fromEntries(['small', 'medium', 'large'].map((sz) =>
@@ -159,6 +160,7 @@ const makeButton = (id: string, name: string, summary: string, description: stri
   aliases: ['btn', 'cta'],
   category: 'form',
   status: 'draft',
+  tileGlyph: TILE_GLYPHS['button'],
   description,
   summary,
 
@@ -807,6 +809,8 @@ const makeButton = (id: string, name: string, summary: string, description: stri
       'Never fill a button at appearance=text at rest; under the brand\'s `buttonTextHover` setting `text` (Text & icon only, the default), change only its label and icon colors on hover and pressed',
       'On a brand whose `buttonTextHover` is `fill` (Fill), also give a button at appearance=text the overlay wash on hover and pressed, as outline buttons take it',
       'Never fill a flush button on hover or pressed, whatever the brand\'s `buttonTextHover` is: with no padding the fill would hug the label; only its label and icon colors change',
+      // #5388 (owner decision A, 2026-12-14). Last, so the held items' indices above do not move. DRAFT words, for the owner (#5388).
+      'On a brand whose `buttonIcons` setting is Locked to edges, pin the icons only on an appearance that draws an edge, a fill or a border (filled and outline); a button at appearance=text keeps its icons beside the label, since its edge is not drawn',
     ],
     dont: [
       'Set `inset=flush` on a filled or outline button — their visible edge needs its padding; flush is for `appearance=text`',

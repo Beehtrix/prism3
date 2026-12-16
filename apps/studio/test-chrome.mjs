@@ -2319,8 +2319,8 @@ if (runs('1')) for (const host of ['web', 'figma']) {
         // #5095 S2: Tokens (the word approved by the owner, 2026-12-08) draws the stack Inspect's button drew (`layers`,
         // Tabler's stack-2), a glyph approved by the owner, 2026-12-08.
         // #5095 S2 (glyph approved by the owner, 2026-12-08): More draws Tabler's dots (`more`).
-        // #2075 S2: Start draws Tabler's plus (`plus`), a DRAFT for the owner (Q-SR12 A).
-        const Q2909_19_A = web ? (folded ? ['plus', 'swatches', 'diamonds', 'layers', 'send', 'more'] : ['plus', 'swatches', 'diamonds', 'layers', 'send', 'help', 'report', 'system']) : folded ? ['plus', 'swatches', 'diamonds', 'layers', 'page', 'send', 'more'] : ['plus', 'swatches', 'diamonds', 'layers', 'page', 'send', 'collapse', 'help', 'report', 'system'];
+        // #5447 (owner decision, 2026-12-15): Start draws Tabler's new-section (`newSection`), replacing `plus`; the label stays DRAFT (Q-SR12 A).
+        const Q2909_19_A = web ? (folded ? ['newSection', 'swatches', 'diamonds', 'layers', 'send', 'more'] : ['newSection', 'swatches', 'diamonds', 'layers', 'send', 'help', 'report', 'system']) : folded ? ['newSection', 'swatches', 'diamonds', 'layers', 'page', 'send', 'more'] : ['newSection', 'swatches', 'diamonds', 'layers', 'page', 'send', 'collapse', 'help', 'report', 'system'];
         ok(JSON.stringify(rl.icons) === JSON.stringify(Q2909_19_A),
           `rail ${where}: each tile draws its Q2909.19 A icon by name, Appearance the current choice's (${web ? 'System' : 'Match Figma'}, a monitor; Q2995.3 B) (${rl.order.map((o, i) => `${o}=${rl.icons[i]}`).join(', ')})`);
         // #3164 (the owner, 2026-10-30: "Change the icon for Theme to IconColorSwatch"): the Theme tile draws Tabler's
@@ -2329,6 +2329,10 @@ if (runs('1')) for (const host of ['web', 'figma']) {
         // back to `circles` in `dom.ts` → this arm, by name, at every width and theme on both hosts.
         const themeIcon = rl.tabler[rl.order.indexOf('rail-theme')];
         ok(themeIcon === 'color-swatch', `#3164 rail ${where}: the Theme tile draws Tabler's color-swatch (drew ${themeIcon})`);
+        // #5447: the Start tile draws Tabler's `new-section` (a plus in a dashed square), by its Tabler name, a literal from the
+        // decision, never read from `dom.ts`. MUTATION: Start's glyph back to `plus` → this arm, by name, at every width and theme.
+        const startIcon = rl.tabler[rl.order.indexOf('rail-start')];
+        ok(startIcon === 'new-section', `#5447 rail ${where}: the Start tile draws Tabler's new-section (drew ${startIcon})`);
         // #3164 (Q3164.1 A, the owner's "brighter colors than the muted dark colors"): the mark paints the lifted set, its four
         // stops in order and back to the first, literals from the decision, never read from `styles.css`. Each stop then holds
         // 3:1 against the rail's ground as rendered (WCAG 1.4.11, a graphic), the WCAG formula computed here. MUTATION: the
@@ -3513,7 +3517,11 @@ const itemToggle = (page, k) => page.locator(`[data-key="remove-item=${k}"], [da
  *  started (S1 kept that). A case written for that close collapses the drawer after Update file, by its collapse control,
  *  so what it reads next is read as before. Nothing to collapse, nothing pressed. */
 // #5198 slice 1: while a run goes the head's control minimizes it to the rail, so the drawer is closed outright by Escape.
-const updatesClosed = async (page) => { if (await page.locator('[data-p3="update-drawer"]').count()) await page.locator('[data-p3="update-drawer"]').press('Escape'); };
+/** The drawer closed by Escape. #5198 slice 5 (Q5198.6 A): from a run's receipt, Escape steps back to History's list
+ *  first, so it is pressed until the drawer is gone (at most three times: a receipt, the list, the drawer). */
+const updatesClosed = async (page) => {
+  for (let i = 0; i < 3 && (await page.locator('[data-p3="update-drawer"]').count()); i++) await page.locator('[data-p3="update-drawer"]').press('Escape');
+};
 /** #4992 S2: the drawer open, pressing the Updates button only while it is not (a press while open would close it). */
 const updatesOpen = async (page) => {
   if (!(await page.locator('[data-p3="update-drawer"]').count())) await hooks.click(page.locator('[data-p3="update-file"]'), WAIT);
@@ -3523,11 +3531,18 @@ const updatesOpen = async (page) => {
   if (await page.locator('[data-p3="update-receipt-done"]').count()) await hooks.click(page.locator('[data-p3="update-receipt-done"]'), WAIT);
   if ((await page.locator('[data-p3="update-tab-queue"][aria-selected="true"]').count()) === 0) await hooks.click(page.locator('[data-p3="update-tab-queue"]'), WAIT);
 };
-/** #4992 S4: History shown: the Updates drawer open (pressing its button only while closed) on its History tab. */
-const historyOpen = async (page) => {
+/** #4992 S4: History shown: the Updates drawer open (pressing its button only while closed) on its History tab. #5198
+ *  slice 5: History opens on its list, and a run's receipt opens by its row's chevron, so with `op`, the newest run of
+ *  that operation is opened (with '*', the newest run of any), as a designer reading its result does (a receipt already
+ *  open is stepped back from first). */
+const historyOpen = async (page, op = null) => {
   if (!(await page.locator('[data-p3="update-drawer"]').count())) await hooks.click(page.locator('[data-p3="update-file"]'), WAIT);
   await hooks.need(page, '[data-p3="update-drawer"]', WAIT);
   if ((await page.locator('[data-p3="update-tab-history"][aria-selected="true"]').count()) === 0) await hooks.click(page.locator('[data-p3="update-tab-history"]'), WAIT);
+  if (!op) return;
+  const back = page.locator('[data-p3="history-back"]:visible');
+  if (await back.count()) await hooks.click(back.first(), WAIT);
+  await hooks.click(page.locator(`[data-p3="activity-op"]${op === '*' ? '' : `[data-op="${op}"]`} [data-p3="op-head"]`).first(), WAIT);
 };
 const queueItems = (page) => page.evaluate((rows) => Object.entries(rows).flatMap(([k, row]) => (document.querySelector(row) ? [[`update-check-${k}`, 'true']]
   : document.querySelector(`[data-p3="update-left-row"][data-id="${k}"]`) ? [[`update-check-${k}`, 'false']] : [])), ITEM_ROW);
@@ -3655,7 +3670,9 @@ const drawerState = (page) => page.evaluate(() => {
     // #3113 (Q3113.2 A): the verdict's words beside the row's mark. #3326 (Q3326.1 A) replaces Q3113.5 A's positional
     // reason: `summary` reads the mono lines as drawn, `causes` the writer's causes drawn before them (subject, what, mark,
     // step, whether open), and `positional` says whether any line is still set apart as the reason (`op-reason`).
-    ops: Object.fromEntries([...document.querySelectorAll('[data-p3="activity-drawer"] [data-p3="activity-op"]')].map((n) => [n.dataset.op, {
+    // #5198 slice 5: one row per run, newest first; `ops` holds each operation's newest run (reversed, so the newest is
+    // the entry `fromEntries` keeps).
+    ops: Object.fromEntries([...document.querySelectorAll('[data-p3="activity-drawer"] [data-p3="activity-op"]')].reverse().map((n) => [n.dataset.op, {
       state: n.dataset.state, kind: n.dataset.kind, verdict: n.querySelector('[data-p3="op-verdict"]')?.textContent ?? null,
       mark: n.querySelector('[data-p3="op-head"] .p3-op-mark')?.dataset.state ?? null,
       phase: n.querySelector('[data-p3="op-progress"]')?.textContent ?? null,
@@ -4097,9 +4114,10 @@ for (const host of ['web', 'figma']) {
         // Q3113.2 A: the running row's mark is the running ring.
         ok(ra?.mark === 'run', `Q3113.2 A ${where}: the running row draws the running ring (row mark ${ra?.mark})`);
         hooks.absent(ok, { seen: ra?.state === 'running', state: 'the running write on its drawer row' }, r.barPills === 0, `F2 ${where}: no status pill is left in the top bar (${r.barPills} found)`);
-        // #4992 S4: History opens nothing by itself; the closed drawer's button carries the run, and History holds its row
-        // expanded for whenever it is opened. MUTATION: none here; section 4992-S4 holds the opening by name.
-        ok(!r.open && !r.shown && (await rowOf(page, 'update'))?.expanded === 'true', `#4992 S4 ${where}: the write opens nothing by itself while it runs; History holds the Update file row, expanded (${JSON.stringify({ open: r.open, shown: r.shown })})`);
+        // #4992 S4: History opens nothing by itself; the closed drawer's button carries the run. #5198 slice 5: History holds
+        // the run as a row, its receipt closed until its chevron is pressed. MUTATION: none here; section 4992-S4 holds the
+        // opening by name, and 5198-S5 the receipt.
+        ok(!r.open && !r.shown && (await rowOf(page, 'update'))?.expanded === 'false', `#4992 S4 ${where}: the write opens nothing by itself while it runs; History holds the Update file run as a row, its receipt closed (${JSON.stringify({ open: r.open, shown: r.shown })})`);
         const mr = await measure(page, `${where} / a write running`, host, w);
         check(mr, `${where} / a write running`, columnOf(host, w), narrow ? INSPECT_NARROW_FLOOR : PLACE_FLOOR);
         await shot(narrow ? 'drawer-collapsed' : 'drawer-open');
@@ -4212,8 +4230,9 @@ for (const host of ['web', 'figma']) {
         const ended = await page.evaluate(() => window.__runEnded.slice());
         ok(JSON.stringify(ended) === '["Update file failed."]',
           `#533 ${where}: the stopped run posts one run-ended, "Update file failed." (posted ${JSON.stringify(ended)})`);
-        // #4992 S4: the result is read in History, opened by hand (the Updates button, then its History tab).
-        await historyOpen(page);
+        // #4992 S4: the result is read in History, opened by hand (the Updates button, then its History tab). #5198 slice 5:
+        // then its receipt, by its row's chevron.
+        await historyOpen(page, 'update');
         const f = await drawerState(page);
         const fs = f.ops['update'];
         const fstep = fs?.steps?.[0];
@@ -4235,8 +4254,8 @@ for (const host of ['web', 'figma']) {
             `Q3113.4 A ${where}: the ${kind} offers "Update again" and "Copy details" (${JSON.stringify(fs?.next)})`);
           // "Update again" opens Update file again (Q3390.2 A); its run posts exactly the message Set up file posted.
           await settleWrites(page);
-          await historyOpen(page);
-          await hooks.click(page.locator(`${runRow} [data-p3="op-again"]`), WAIT);
+          await historyOpen(page, 'update');
+          await hooks.click(page.locator(`${runRow} [data-p3="op-again"]`).first(), WAIT);
           await postMsg(page, { type: 'file-sets', present: [], setUp: false });
           await page.waitForFunction(() => document.querySelector('[data-p3="update-go"]')?.disabled === false, null, { timeout: 5000 }).catch(() => {});
           await hooks.click(page.locator('[data-p3="update-go"]'), WAIT);
@@ -4244,32 +4263,20 @@ for (const host of ['web', 'figma']) {
           const again = await takeWrites(page);
           ok(isWire(again, FIGMA_WIRE['file-setup']), `Q3113.4 A ${where}: "Update again" opens Update file, whose run posts ${JSON.stringify(FIGMA_WIRE['file-setup'])} first and waits on it — ${wireDiff(again[0], FIGMA_WIRE['file-setup'])}`);
           await postMsg(page, bad);
-          await page.waitForFunction((r) => document.querySelectorAll(`${r} [data-p3="op-history-head"]`).length === 2, runRow, { timeout: 5000 }).catch(() => {});
-          const hist = await page.evaluate((r) => [...document.querySelectorAll(`${r} [data-p3="op-history-head"]`)].map((n) => n.textContent), runRow);
-          // Q3113.6 A: each earlier result is one line, its time and its words, newest first: the run this one repeats, then
-          // the Theme run this case began with (one Update file row, Q3326.4 A).
-          ok(hist.length === 2 && new RegExp(`^(1[0-2]|[1-9]):\\d\\d [AP]M${stopWords}$`).test(hist[0]) && /^(1[0-2]|[1-9]):\d\d [AP]MTheme applied$/.test(hist[1]),
-            `Q3113.6 A ${where}: the earlier runs are one line each, its time and words: "${stopWords}", then "Theme applied" (${JSON.stringify(hist)})`);
-          // The review of #3126 (nit 3): an open earlier result stays open when a new result arrives, though every entry moves
-          // down one. MUTATION: the open entries remembered by their index again → this arm, by name.
+          // Q3113.6 A's earlier results, and the review of #3126's open earlier entry (nit 3): RETIRED by #5198 slice 5. History
+          // has no Earlier results: every run is its own row, newest first, its time and its words. The run this one
+          // repeats lands as a new row above the first. MUTATION: the rows ranked by attention again (`entries` sorted
+          // failures first) → 5198-S5's newest-first arm; here, a rerun drawn over its earlier row (`keyOf` by operation) →
+          // this arm, by name.
+          await page.waitForFunction((r) => document.querySelectorAll(r).length === 3, runRow, { timeout: 5000 }).catch(() => {});
+          const runs = await page.evaluate((r) => [...document.querySelectorAll(r)].map((n) => [n.querySelector('[data-p3="op-verdict"]')?.textContent ?? null, n.querySelector('[data-p3="history-run-when"]')?.textContent ?? null]), runRow);
+          ok(JSON.stringify(runs.map(([v]) => v)) === JSON.stringify([stopWords, stopWords, 'Theme applied']) && runs.every(([, t]) => /^(1[0-2]|[1-9]):\d\d [AP]M$/.test(t ?? '')),
+            `#5198 s5 ${where}: the rerun lands as a row of its own above the run it repeats, then the Theme run this case began with, each its words beside its time (${JSON.stringify(runs)})`);
           const row = runRow;
-          await page.evaluate((r) => { const d = document.querySelector(`${r} details.p3-op-history`); if (d) d.open = true; const e = document.querySelector(`${r} details.p3-op-entry`); if (e) e.open = true; }, row);
-          await settleWrites(page);
-          await historyOpen(page);
-          await hooks.click(page.locator(`${row} [data-p3="op-again"]`), WAIT);
-          await postMsg(page, { type: 'file-sets', present: [], setUp: false });
-          await page.waitForFunction(() => document.querySelector('[data-p3="update-go"]')?.disabled === false, null, { timeout: 5000 }).catch(() => {});
-          await hooks.click(page.locator('[data-p3="update-go"]'), WAIT);
-          await updatesClosed(page);
-          await takeWrites(page);
-          await postMsg(page, bad);
-          await page.waitForFunction((r) => document.querySelectorAll(`${r} details.p3-op-entry`).length === 3, row, { timeout: 5000 }).catch(() => {});
-          const opened = await page.evaluate((r) => [...document.querySelectorAll(`${r} details.p3-op-entry`)].map((n) => n.open), row);
-          ok(JSON.stringify(opened) === '[false,true,false]',
-            `#3126 review ${where}: an open earlier result stays open when a new result arrives and moves it down one (entries open ${JSON.stringify(opened)})`);
           // The review of #3126 (should-fix 2), the rerun's two guards. With another write running (an agent's build), "Update
           // again" reads unavailable and a click, activated in the page, opens nothing and posts nothing. MUTATION Ma:
           // `activityAgain.can` returning true up front (`main.ts`) → this arm, by name.
+          await historyOpen(page, 'update');
           await postMsg(page, { type: 'agent-started', id: 'ag1', cmd: 'build-components' });
           await page.waitForFunction((r) => document.querySelector(`${r} [data-p3="op-again"]`)?.getAttribute('aria-disabled') === 'true', row, { timeout: 5000 }).catch(() => {});
           const busy = await page.evaluate((r) => document.querySelector(`${r} [data-p3="op-again"]`)?.getAttribute('aria-disabled') ?? null, row);
@@ -4312,7 +4319,8 @@ for (const host of ['web', 'figma']) {
         // the page below its cover width (#4992 S1).
         await historyOpen(page);
         const mf = await measure(page, `${where} / a ${kind} open`, host, w);
-        check(mf, `${where} / a ${kind} open`, columnOf(host, w), narrow ? INSPECT_NARROW_FLOOR : PLACE_FLOOR, { extra: ['[data-p3="op-head"]'] });
+        // #5198 slice 5: the run's receipt is open, in the list's place, so its back control stands for the row's head.
+        check(mf, `${where} / a ${kind} open`, columnOf(host, w), narrow ? INSPECT_NARROW_FLOOR : PLACE_FLOOR, { extra: ['[data-p3="history-back"]'] });
         await shot('history-open');
         await updatesClosed(page);
         const c = await drawerState(page);
@@ -4628,7 +4636,7 @@ for (const host of ['web', 'figma']) {
         await settle(page);
         const spD = await drawerState(page);
         const spA = spD.ops['specs'];
-        const spTitle = await page.evaluate(() => document.querySelector('[data-p3="activity-drawer"] [data-p3="activity-op"][data-op="specs"] b')?.textContent ?? null);
+        const spTitle = await page.evaluate(() => document.querySelector('[data-p3="activity-drawer"] [data-p3="activity-op"][data-op="specs"] [data-p3="history-run-name"]')?.textContent ?? null);
         ok(spA?.state === 'running' && spA.phase === 'Drawing specs…' && spTitle === 'Specs',
           `${where}: #2830 Q713 A: while Draw specs is out, Activity's own Specs row runs, reading "Drawing specs…" (row ${JSON.stringify(spA)}, title ${JSON.stringify(spTitle)})`);
         const spC = spD.ops['components'];
@@ -5341,7 +5349,8 @@ console.log(`\nThe step picker — on its fixture\n${'='.repeat(78)}`);
 //
 //   So the page's animation frames run on a virtual clock here: each frame is exactly FRAME_MS after the one
 //   before it, whatever the wall clock did in between. Every `scrollTo` on the two panes is logged, from before
-//   the edit, with the frame time it ran in (null when it ran outside a frame, in the edit itself). Only the
+//   the edit, with the frame time it ran in, or of the frame whose callback posted the task it ran on (#4465: a glide's
+//   step scrolls on a task its frame callback posts), and null when it ran in the edit itself. Only the
 //   frame timestamp is virtual: Playwright's `page.clock` would also fake every timer, `Date` and
 //   `performance.now` the studio runs on, which nothing here needs. The log is the same on a busy machine as on
 //   an idle one: how many steps a glide takes, the frame time from its first step to its last, and whether
@@ -5353,20 +5362,42 @@ const FRAME_MS = 16;
 const installGlideLog = (page) => page.evaluate((frame) => {
   if (window.__glide) return;
   const raf = window.requestAnimationFrame.bind(window);
-  let real = null, n = 0, at = null;
+  let real = null, n = 0, at = null, posted = null;
   // Every callback in one real frame shares its timestamp, so a new timestamp is the next virtual frame.
   window.requestAnimationFrame = (cb) => raf((now) => {
     if (now !== real) { real = now; n++; }
     at = n * frame;
     try { cb(at); } finally { at = null; }
   });
+  // #4465: a glide step times itself in the frame callback and scrolls on a task that callback posts (`ui/next-task.ts`,
+  // a MessageChannel message), never inside the callback. So a message posted in a frame callback carries that frame's
+  // time to its handler (`posted`), and a scroll made there is logged at it: the frame that timed the step. A scroll in
+  // the edit itself still reads null, and a glide timed on the wall clock, or deferred another way, reads null too.
+  const MC = window.MessageChannel;
+  window.MessageChannel = class extends MC {
+    constructor() {
+      super();
+      const times = [];
+      const p1 = this.port1, p2 = this.port2;
+      const post = p2.postMessage.bind(p2);
+      p2.postMessage = (...a) => { times.push(at); return post(...a); };
+      let handler = null;
+      Object.defineProperty(p1, 'onmessage', { get: () => handler, set: (fn) => { handler = fn; } });
+      p1.addEventListener('message', (ev) => {
+        const t = times.shift() ?? null, before = posted;
+        posted = t;
+        try { handler?.call(p1, ev); } finally { posted = before; }
+      });
+      p1.start();
+    }
+  };
   window.__glide = [];
   const scrollTo = Element.prototype.scrollTo;
   Element.prototype.scrollTo = function (...a) {
     const pane = this.getAttribute?.('data-p3');
     if (pane === 'preview-body' || pane === 'levers-pane') {
       const o = a[0] && typeof a[0] === 'object' ? a[0] : null;
-      window.__glide.push({ pane, top: Math.round(o ? o.top : a[1]), behavior: o ? o.behavior ?? 'auto' : 'auto', at });
+      window.__glide.push({ pane, top: Math.round(o ? o.top : a[1]), behavior: o ? o.behavior ?? 'auto' : 'auto', at: at ?? posted });
     }
     return scrollTo.apply(this, a);
   };
@@ -5813,7 +5844,10 @@ for (const { w, h } of WIDTHS) {
       if (w <= 560) await hooks.click(page.locator('[data-p3="pane-toggle-preview"]'));
       const c = await settled(page);
       const where = `web light ${w} / brand, ${want.length} modes`;
-      ok(c.clipped.length === 0 && JSON.stringify(c.modes) === JSON.stringify(want), `${where}: every mode is choosable in the preview header, none clipped — ${JSON.stringify(c)}`);
+      // #5368: the select groups its options by brand, so an added custom mode (the file's own brand's) lists before
+      // Brand B's; the radios keep the order the modes are in.
+      const order = c.select ? [...want.filter((m) => !m.startsWith('brand-b-')), ...want.filter((m) => m.startsWith('brand-b-'))] : want;
+      ok(c.clipped.length === 0 && JSON.stringify(c.modes) === JSON.stringify(order), `${where}: every mode is choosable in the preview header, none clipped — ${JSON.stringify(c)}`);
       if (c.select) {
         await modeLook(page, `custom-${n}`);
         await page.locator('[data-p3="mode-select"]').selectOption(`custom-${n}`);
@@ -14316,8 +14350,8 @@ for (const { w, h } of WIDTHS) {
           // order, Clean up's Delete included, then wraps to its first control, never leaving for the page.
           await page.locator('[data-p3="update-collapse"]').focus();
           const fwd = [];
-          for (let i = 0; i < 3; i++) { await page.keyboard.press('Tab'); fwd.push(await page.evaluate(() => (document.activeElement?.closest('[data-p3="update-drawer"]') ? document.activeElement.getAttribute('data-p3') : 'out'))); }
-          ok(JSON.stringify(fwd) === JSON.stringify(['update-tab-clean', 'clean-prune-confirm', 'update-collapse']), `${where}: drawer tab order: Tab from its collapse control visits the selected tab and Clean up's Delete, then wraps to the collapse control (${fwd.join(' → ')})`);
+          for (let i = 0; i < 4; i++) { await page.keyboard.press('Tab'); fwd.push(await page.evaluate(() => (document.activeElement?.closest('[data-p3="update-drawer"]') ? document.activeElement.getAttribute('data-p3') : 'out'))); }
+          ok(JSON.stringify(fwd) === JSON.stringify(['update-tab-clean', 'clean-cancel', 'clean-prune-confirm', 'update-collapse']), `${where}: drawer tab order: Tab from its collapse control visits the selected tab, Clean up's Cancel and Delete, then wraps to the collapse control (${fwd.join(' → ')})`);
           await page.locator('[data-p3="update-tab-clean"]').focus();
           const pm = await page.evaluate(() => { const d = document.querySelector('[data-p3="update-drawer"]'); return { tag: d?.tagName.toLowerCase() ?? null, modal: d?.getAttribute('aria-modal') ?? null, inside: !!document.activeElement?.closest('[data-p3="update-drawer"]') }; });
           ok(pm.tag === 'div' && pm.modal === 'true' && pm.inside, `${where}: drawer focus: Updates is a modal dialog over the dimmed page, with focus inside it (${JSON.stringify(pm)})`);
@@ -22563,7 +22597,8 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
           const row = b.parentElement;
           return [row.dataset.set, b.getAttribute('aria-checked'), b.getAttribute('aria-label'), b.title, [...row.querySelectorAll('[data-p3="cp-status-tag"]')].map((t) => [t.dataset.status, t.textContent])];
         }),
-        flush: fam('subcomponents|Flush Icon Button')?.getAttribute('aria-checked') ?? 'none',
+        // #5391: the flush icon button's sets joined Icon button's page, so its family row is Icon button's.
+        flush: fam('components|Icon button')?.getAttribute('aria-checked') ?? 'none',
         // Link is a section of one row, so the section's box is the row's (R5, Q8 A), held as the row's would be.
         linkSec: (() => { const b = sec('links'); return b ? [b.getAttribute('aria-checked'), b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.title] : null; })(),
         linkTags: [...(document.querySelector('[data-set="link"]')?.querySelectorAll('[data-p3="cp-status-tag"]') ?? [])].map((t) => [t.dataset.status, t.textContent]),
@@ -22580,9 +22615,9 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
     ok(S_BOXED_SETS.every((id) => st.boxedSets.includes(id)) && !S_UNBOXED_PARTS.some((id) => st.boxedSets.includes(id)) && st.families.accordion !== 'none' && st.families.breadcrumbs !== 'none',
       `${where}: R5: one box per family: on each row the file could add a set of, a family's row or a set alone on its row, and none on a part (${JSON.stringify({ boxed: st.boxedSets, wrong: S_UNBOXED_PARTS.filter((id) => st.boxedSets.includes(id)), missing: S_BOXED_SETS.filter((id) => !st.boxedSets.includes(id)) })})`);
     ok(st.families.accordion === 'true' && st.families.breadcrumbs === 'false' && st.families.checkbox === 'true' && st.sec.radios === 'mixed' && st.flush === 'mixed',
-      `${where}: Q3306.2 A: a family's box is three-state, a needed set counted: Accordion (all queued) on, Breadcrumbs off, Checkbox (in the file) checked (#3439), Radio (one of three queued) mixed, Flush icon button (one of three needed) mixed (${JSON.stringify({ ...st.families, radio: st.sec.radios, flush: st.flush })})`);
-    ok(st.sec.buttons === 'true' && st.sec.tags === 'true' && st.sec.fields === 'mixed' && st.sec.dialogs === 'true' && st.sec.components === 'mixed' && st.sec.subcomponents === 'mixed',
-      `${where}: call 8, Q3306.2 A, #3439 Q-IF.1 A: section boxes: Buttons and Tag (one family each, all in the file) checked, Fields and Other components mixed, Dialog on, Subcomponents mixed by its needed set (${JSON.stringify(st.sec)})`);
+      `${where}: Q3306.2 A: a family's box is three-state, a needed set counted: Accordion (all queued) on, Breadcrumbs off, Checkbox (in the file) checked (#3439), Radio (one of three queued) mixed, Icon button (Flush icon button's Neutral, one of its six, needed; #5391) mixed (${JSON.stringify({ ...st.families, radio: st.sec.radios, flush: st.flush })})`);
+    ok(st.sec.buttons === 'true' && st.sec.tags === 'true' && st.sec.fields === 'mixed' && st.sec.dialogs === 'true' && st.sec.components === 'mixed' && st.sec.subcomponents === 'false',
+      `${where}: call 8, Q3306.2 A, #3439 Q-IF.1 A: section boxes: Buttons and Tag (one family each, all in the file) checked, Fields and Other components mixed, Dialog on, Subcomponents off, its needed set (FlushIconButton.Neutral) now in Icon button's family under Other components (#5391) (${JSON.stringify(st.sec)})`);
     ok(JSON.stringify([...st.setBoxes].sort()) === JSON.stringify([...S_SPLIT_SETS].sort()),
       `${where}: Q3306.1 A: a family with two or more roots has a box on each set the file could add, and no other family has one (${JSON.stringify(st.setBoxes)})`);
     ok(JSON.stringify(st.held) === JSON.stringify([['flush-icon-button-neutral', 'true', S_NEEDED['flush-icon-button-neutral'], S_NEEDED['flush-icon-button-neutral'], [['needed', 'Needed']]]])
@@ -22996,87 +23031,131 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380], ['dar
     await hooks.click(page.locator('[data-p3="update-tab-clean"]'));
     await page.waitForFunction(() => window.__q.some((m) => m.type === 'panels-clean'), null, { timeout: 5000 }).catch(() => {});
     const count = await lastOf('panels-clean');
-    await postMsg(page, { type: 'panels-clean-result', ok: true, applied: false, drawn: 32, removable: 30, removed: 0, kept: 0 });
+    // #5198 slice 4: the host names each set its panels are drawn for; one Usage panels row per set.
+    const SETS = [{ set: 's1', name: 'Checkbox', n: 20 }, { set: 's2', name: 'Slider', n: 10 }];
+    await postMsg(page, { type: 'panels-clean-result', ok: true, applied: false, drawn: 32, removable: 30, removed: 0, kept: 0, sets: SETS });
     await hooks.need(page, '[data-p3="clean-row-panels"]');
-    const cl = await page.evaluate(() => ({ row: document.querySelector('[data-p3="clean-row-panels"]')?.textContent ?? null,
-      notes: [...document.querySelectorAll('#p3-upd-clean-panels [data-p3="clean-row-note"]')].map((n) => n.textContent), rm: document.querySelector('[data-p3="clean-prune-confirm"]')?.textContent ?? null,
+    const cl = await page.evaluate(() => ({ rows: [...document.querySelectorAll('[data-p3="clean-row-panels"]')].map((n) => [n.querySelector('.p3-upd-setname')?.textContent ?? null,
+      n.querySelector('[data-p3="clean-row-line"]')?.textContent ?? null, n.querySelector('[data-p3="clean-row-word"]')?.textContent ?? null]),
+      note: document.querySelector('[data-p3="clean-group-panels"] [data-p3="clean-panels-keep"]')?.textContent ?? null, rm: document.querySelector('[data-p3="clean-prune-confirm"]')?.textContent ?? null,
+      line: document.querySelector('[data-p3="clean-count-line"]')?.textContent ?? null,
       group: !!document.querySelector('[data-p3="update-row-panels"]'), consequence: !!document.querySelector('[data-p3="clean-consequence"]') }));
-    ok(canon(count) === canon({ type: 'panels-clean', confirm: false }) && cl.row === 'Usage panels · 30'
-      && JSON.stringify(cl.notes) === JSON.stringify(['32 usage panels already in this file.', 'Panels edited by hand stay. Adding usage panels in Docs draws them back.']) && cl.rm === 'Remove 30 items',
-      `${where}: Q3137.7 A, #4878: with panels not added, Clean up counts the drawn panels as it opens, as the row "Usage panels · 30", and Remove counts the 30 it takes (${JSON.stringify({ count, ...cl })})`);
+    ok(canon(count) === canon({ type: 'panels-clean', confirm: false })
+      && canon(cl.rows) === canon([['Checkbox', 'Usage panel · panels are off in Docs', 'Panels off'], ['Slider', 'Usage panel · panels are off in Docs', 'Panels off']])
+      && cl.note === 'Panels edited by hand stay. Adding usage panels in Docs draws them back.' && cl.rm === 'Remove 30 items' && cl.line === 'Removing 30 of 30 items',
+      `${where}: Q3137.7 A, #5198 slice 4: with panels not added, Clean up counts the drawn panels as it opens, one Usage panels row per set, named as the host names it, and Remove counts the 30 it takes (${JSON.stringify({ count, ...cl })})`);
     // #4927 (owner decision (b), 2026-12-04): the consequence line speaks of styles and variables, so a Clean up holding
     // only usage panels has none. The arm below, with a Styles row, has it once. MUTATION: `cleanConsequenceOf` always
     // true (`state/update-file.ts`) → `#4927 consequence line: none with only usage panels`, by name.
-    ok(cl.row === 'Usage panels · 30' && !cl.consequence, `${where}: #4927 consequence line: none with only usage panels (${JSON.stringify(cl)})`);
+    ok(cl.rows.length === 2 && !cl.consequence, `${where}: #4927 consequence line: none with only usage panels (${JSON.stringify(cl)})`);
     const mc = await measure(page, `${where} / Clean up, panels`, 'figma', w);
     check(mc, `${where} / Clean up, panels`, columnOf('figma', w), w === 380 ? INSPECT_NARROW_FLOOR : PLACE_FLOOR, { extra: ['[data-p3="clean-prune-confirm"]'] });
     await hooks.click(page.locator('[data-p3="clean-prune-confirm"]'));
     await page.waitForFunction(() => window.__q.filter((m) => m.type === 'panels-clean').length >= 2, null, { timeout: 5000 }).catch(() => {});
-    ok(canon(await lastOf('panels-clean')) === canon({ type: 'panels-clean', confirm: true }) && !(await lastOf('prune'))?.confirm, `${where}: Q3137.7 A: Remove posts the panels' removal, and no prune with nothing stale`);
-    await postMsg(page, { type: 'panels-clean-result', ok: true, applied: true, drawn: 2, removable: 0, removed: 30, kept: 2 });
+    ok(canon(await lastOf('panels-clean')) === canon({ type: 'panels-clean', confirm: true }) && !(await lastOf('prune'))?.confirm, `${where}: Q3137.7 A: Remove posts the panels' removal, holding nothing, and no prune with nothing stale`);
+    await postMsg(page, { type: 'panels-clean-result', ok: true, applied: true, drawn: 2, removable: 0, removed: 30, kept: 2, sets: [] });
     await settle(page);
     const after = await page.evaluate(() => ({ row: !!document.querySelector('[data-p3="clean-row-panels"]'), rm: !!document.querySelector('[data-p3="clean-prune-confirm"]') }));
     ok(!after.row && !after.rm, `${where}: #4878: after the removal, only hand-edited panels are left: no row, nothing to remove (${JSON.stringify(after)})`);
-    // #4878 (owner decision A, 2026-12-03; #4882 Q9): Clean up with stale items, panels to remove and retired tables at
-    // once. One row per kind, collapsed, each a disclosure (`aria-expanded`) over its names; ONE consequence line under
-    // the rows; ONE Remove, in the foot beside Close, counting every row, none clipped (#3712's foot rule: one row). A row
-    // opens by keyboard to its names, variables grouped by collection. Remove runs the removals one after another, each on
-    // the one before's answer (the host holds the file for each). Read at 380 and at 1280. MUTATIONS: the paragraph back
-    // (`clean-prune-summary` for the rows, `shell/update-file.ts`) → `#4878 Clean up rows`, by name; a Remove per row
-    // (`li.append(btn(…))`) → `#4878 Clean up rows`, by name.
+    // #5198 slice 4 (the q5-cleanup and q5-cleanup-drill boards, approved as drawn by the owner, 2026-12-09): Clean up with
+    // stale items, panels to remove and retired tables at once. The Queue's checkbox list: the master "Remove (41 of 41)"
+    // over the groups in the board's order, a row per style, collection, set and table, each with its second line and
+    // status word; the consequence line once, at the end; the foot's "Removing 41 of 41 items", Cancel and "Remove 41
+    // items" on one row, none clipped. Unchecking a row holds it, dimmed, "Kept · stays for a later clean-up", and the
+    // master goes mixed. A collection's chevron slides over to its stale variables, read-only. Remove runs the removals
+    // one after another, each on the one before's answer, each told what is held. Read at 380 and at 1280. EXPECTED: the
+    // board's strings, typed here. MUTATIONS: the master's mixed state dropped (`masterBox`'s `aria-checked` never
+    // `mixed`) → `#5198 s4 Clean up holds`, by name; a held row's line not replaced → the same; Remove sending no hold →
+    // `#5198 s4 Clean up Remove`, by name.
     step = 'Clean up, rows';
-    const G4878 = { styles: [{ kind: 'paint', names: ['old/brand'], renamed: [] }], variables: [{ collection: 'color', names: ['surface.raised', 'surface.sunken', 'ink.muted'] }, { collection: 'size', names: ['gap.9', 'gap.10'] }],
-      modes: [], collections: [], furniture: ['button', 'button'] };
-    await postMsg(page, { type: 'panels-clean-result', ok: true, applied: false, drawn: 32, removable: 30, removed: 0, kept: 0 });
+    const G4878 = { styles: [{ kind: 'paint', names: ['old/brand'], renamed: [] }], variables: [{ collection: 'color', names: ['pds3/color/surface/raised', 'pds3/color/surface/sunken', 'pds3/color/ink/muted'] }, { collection: 'size', names: ['pds3/size/gap/9', 'pds3/size/gap/10'] }],
+      modes: [], collections: [], furniture: ['button', 'button'], colorCollections: ['color'] };
+    await postMsg(page, { type: 'panels-clean-result', ok: true, applied: false, drawn: 32, removable: 30, removed: 0, kept: 0, sets: SETS });
     await postMsg(page, { type: 'prune-result', ok: true, applied: false, count: 8, summary: 'the paragraph', previewHash: 'h4878', groups: G4878 });
     await postMsg(page, { type: 'style-guide-result', ok: true, lines: [], retired: [{ id: 't1', name: 'Elevation' }, { id: 't2', name: 'Opacity' }, { id: 't3', name: 'Breakpoints' }] });
-    await page.waitForFunction(() => document.querySelectorAll('[data-p3="clean-rows"] > li').length === 5, null, { timeout: 5000 }).catch(() => {});
-    const rows = await page.evaluate(() => {
+    await page.waitForFunction(() => document.querySelectorAll('[data-p3="clean-pick"]').length === 9, null, { timeout: 5000 }).catch(() => {});
+    const list = () => page.evaluate(() => {
       const foot = document.querySelector('[data-p3="update-drawer"] .p3-bardlg-foot');
       const r = (n) => n.getBoundingClientRect();
       const fb = [...(foot?.querySelectorAll('button') ?? [])];
       const top = Math.min(...fb.map((b) => r(b).top));
       const all = [...document.querySelectorAll('[data-p3="update-drawer"] button')];
-      const shows = [...document.querySelectorAll('[data-p3="clean-rows"] > li > button')];
-      return { rows: shows.map((b) => b.textContent), expanded: shows.map((b) => b.getAttribute('aria-expanded')),
-        controls: shows.every((b) => document.getElementById(b.getAttribute('aria-controls') ?? '')?.hidden === true),
-        list: document.querySelector('[data-p3="clean-rows"]')?.tagName ?? null,
+      const m = document.querySelector('[data-p3="clean-master"]');
+      return {
+        groups: [...document.querySelectorAll('[data-p3^="clean-group-"]')].map((g) => g.querySelector('[data-p3="update-group-title"]')?.textContent ?? null),
+        rows: [...document.querySelectorAll('[data-p3="clean-pick"]')].map((b) => {
+          const row = b.closest('.p3-upd-qrow');
+          return [row?.querySelector('.p3-upd-setname')?.textContent ?? null, row?.querySelector('.p3-upd-setline')?.textContent ?? null,
+            row?.querySelector('.p3-upd-word')?.textContent ?? null, b.getAttribute('aria-checked'), row?.getAttribute('data-held') ?? null];
+        }),
+        master: m?.getAttribute('aria-checked') ?? null, masterText: m?.textContent ?? null, masterBold: m?.querySelector('b')?.textContent ?? null,
         consequence: [...document.querySelectorAll('[data-p3="clean-consequence"]')].map((n) => n.textContent),
-        removes: [...document.querySelectorAll('[data-p3="update-drawer"] button')].filter((b) => /^Remove/.test(b.textContent ?? '')).map((b) => b.getAttribute('data-p3')),
-        paragraph: !!document.querySelector('[data-p3="clean-prune-summary"]'),
+        last: [...(document.querySelector('[data-p3="update-body"]')?.children ?? [])].at(-1)?.getAttribute('data-p3') ?? null,
+        line: document.querySelector('[data-p3="clean-count-line"]')?.textContent ?? null,
         foot: fb.map((b) => b.getAttribute('data-p3')), label: document.querySelector('[data-p3="clean-prune-confirm"]')?.textContent ?? null,
-        oneRow: fb.every((b) => Math.abs(r(b).top - top) <= 1), clipped: all.filter((b) => b.scrollWidth > b.clientWidth + 0.5).map((b) => b.getAttribute('data-p3')) };
+        chevrons: [...document.querySelectorAll('[data-p3="clean-open"]')].map((b) => b.getAttribute('aria-label')),
+        oneRow: fb.every((b) => Math.abs(r(b).top - top) <= 1), clipped: all.filter((b) => b.scrollWidth > b.clientWidth + 0.5).map((b) => b.getAttribute('data-p3')),
+        tab: document.querySelector('[data-p3="update-tab-clean"]')?.textContent ?? null };
     });
-    ok(JSON.stringify(rows.rows) === JSON.stringify(['Styles · 1', 'Variables · 5', 'Canvas labels and backdrops · 2', 'Usage panels · 30', 'Style-guide tables · 3'])
-      && rows.expanded.every((x) => x === 'false') && rows.controls && rows.list === 'UL' && !rows.paragraph
-      && JSON.stringify(rows.consequence) === JSON.stringify(['Deleting a style or variable unbinds any layer that uses it. Nothing outside this theme is touched.'])
-      && JSON.stringify(rows.removes) === JSON.stringify(['clean-prune-confirm']) && JSON.stringify(rows.foot) === JSON.stringify(['clean-prune-confirm'])
-      && rows.label === 'Remove 41 items' && rows.oneRow && rows.clipped.length === 0,
-      `${where}: #4878 Clean up rows: one row per kind, collapsed, each a disclosure over hidden names, in a list; one consequence line; one Remove, "Remove 41 items", alone in the foot (#4992 S1: the drawer's collapse control replaced Close), none clipped (${JSON.stringify(rows)})`);
-    await page.locator('[data-p3="clean-row-variables"]').focus();
+    const rows = await list();
+    const STALE = 'Stale';
+    ok(canon(rows.groups) === canon(['Styles', 'Variables', 'Canvas labels and backdrops', 'Usage panels', 'Style-guide tables'])
+      && canon(rows.rows) === canon([['old/brand', 'Color style · Prism3 no longer writes it', STALE, 'true', null],
+        ['color', '3 variables Prism3 no longer writes', '3 stale', 'true', null], ['size', '2 variables Prism3 no longer writes', '2 stale', 'true', null],
+        ['Button', '2 canvas labels Prism3 no longer draws', STALE, 'true', null],
+        ['Checkbox', 'Usage panel · panels are off in Docs', 'Panels off', 'true', null], ['Slider', 'Usage panel · panels are off in Docs', 'Panels off', 'true', null],
+        ['Elevation', 'Style-guide table Prism3 no longer draws', 'Retired', 'true', null], ['Opacity', 'Style-guide table Prism3 no longer draws', 'Retired', 'true', null],
+        ['Breakpoints', 'Style-guide table Prism3 no longer draws', 'Retired', 'true', null]])
+      && rows.master === 'true' && rows.masterText === 'Remove (41 of 41)' && rows.masterBold === 'Remove'
+      && canon(rows.consequence) === canon(['Deleting a style or variable unbinds any layer that uses it. Nothing outside this theme is touched.']) && rows.last === 'clean-consequence'
+      && rows.line === 'Removing 41 of 41 items' && canon(rows.foot) === canon(['clean-cancel', 'clean-prune-confirm']) && rows.label === 'Remove 41 items'
+      && canon(rows.chevrons) === canon(['Stale variables in color', 'Stale variables in size']) && rows.oneRow && rows.clipped.length === 0 && rows.tab === 'Clean up · 41',
+      `${where}: #5198 s4 Clean up rows: the board's groups and rows, each its second line and status word, all checked; "Remove (41 of 41)"; the consequence line once, at the end; the foot "Removing 41 of 41 items", Cancel and "Remove 41 items" on one row, none clipped (${JSON.stringify(rows)})`);
+    // Holds: Opacity, size and Slider unchecked.
+    for (const name of ['Opacity', 'size', 'Slider']) {
+      await hooks.click(page.locator(`[data-p3="clean-pick"][aria-label="${name}"]`));
+      await settle(page);
+    }
+    const held = await list();
+    const heldRow = (name) => held.rows.find((x) => x[0] === name);
+    const dim = await page.evaluate(() => { const row = document.querySelector('.p3-upd-qrow[data-held="true"]'); return row ? Number(getComputedStyle(row.querySelector('.p3-upd-qtext')).opacity) : null; });
+    ok(held.master === 'mixed' && held.masterText === 'Remove (28 of 41)' && held.line === 'Removing 28 of 41 items' && held.label === 'Remove 28 items' && held.tab === 'Clean up · 41'
+      && ['Opacity', 'size', 'Slider'].every((n) => heldRow(n)?.[1] === 'Kept · stays for a later clean-up' && heldRow(n)?.[3] === 'false' && heldRow(n)?.[4] === 'true')
+      && heldRow('size')?.[2] === '2 stale' && heldRow('Slider')?.[2] === 'Panels off' && heldRow('Opacity')?.[2] === 'Retired' && dim !== null && dim < 1,
+      `${where}: #5198 s4 Clean up holds: an unchecked row stays in place, dimmed, "Kept · stays for a later clean-up", its status word kept; the master mixed; the foot counts 28 of 41 (${JSON.stringify({ master: held.master, text: held.masterText, line: held.line, dim, rows: held.rows.filter((x) => x[4]) })})`);
+    // The slide-over: color's chevron, then Escape back to the list, focus on the chevron that opened it.
+    await page.locator('[data-key="clean-open=color"]').focus();
     await page.keyboard.press('Enter');
     await settle(page);
-    const opened = await page.evaluate(() => {
-      const b = document.querySelector('[data-p3="clean-row-variables"]');
-      const box = document.getElementById(b?.getAttribute('aria-controls') ?? '');
-      return { expanded: b?.getAttribute('aria-expanded') ?? null, focus: document.activeElement?.getAttribute('data-p3') ?? null, shown: !!box?.checkVisibility(),
-        heads: [...(box?.querySelectorAll('[data-p3="clean-row-head"]') ?? [])].map((n) => n.textContent),
-        names: [...(box?.querySelectorAll('ul') ?? [])].map((u) => [u.getAttribute('aria-label'), [...u.querySelectorAll('li')].map((li) => li.textContent)]),
-        region: box?.getAttribute('role') ?? null, others: [...document.querySelectorAll('[data-p3="clean-rows"] > li > button')].filter((x) => x !== b).every((x) => x.getAttribute('aria-expanded') === 'false') };
-    });
-    ok(opened.expanded === 'true' && opened.focus === 'clean-row-variables' && opened.shown && opened.region === 'region' && opened.others
-      && JSON.stringify(opened.heads) === JSON.stringify(['color', 'size'])
-      && JSON.stringify(opened.names) === JSON.stringify([['color', ['surface.raised', 'surface.sunken', 'ink.muted']], ['size', ['gap.9', 'gap.10']]]),
-      `${where}: #4878 Clean up rows: Enter on a row opens it, focus kept, its names grouped by collection, the other rows closed (${JSON.stringify(opened)})`);
-    const mr = await measure(page, `${where} / Clean up, a row open`, 'figma', w);
-    check(mr, `${where} / Clean up, a row open`, columnOf('figma', w), w === 380 ? INSPECT_NARROW_FLOOR : PLACE_FLOOR, { extra: ['[data-p3="clean-prune-confirm"]', '[data-p3="clean-row-variables"]'] });
-    // One Remove runs every row's removal, one after another.
+    const slid = await page.evaluate(() => ({
+      title: document.querySelector('[data-p3="clean-slide"] [data-p3="update-slide-title"]')?.textContent ?? null,
+      sum: document.querySelector('[data-p3="clean-slide"] [data-p3="update-slide-summary"]')?.textContent ?? null,
+      values: [...document.querySelectorAll('[data-p3="clean-slide-value"]')].map((n) => [n.querySelector('.p3-upd-setname')?.textContent ?? null, n.querySelector('[data-p3="clean-slide-word"]')?.textContent ?? null]),
+      note: document.querySelector('[data-p3="clean-slide-note"]')?.textContent ?? null, boxes: document.querySelectorAll('[data-p3="clean-slide"] [role="checkbox"]').length,
+      focus: document.activeElement?.getAttribute('data-p3') ?? null, list: !!document.querySelector('[data-p3="clean-master"]'),
+      foot: document.querySelector('[data-p3="clean-count-line"]')?.textContent ?? null }));
+    ok(slid.title === 'color' && slid.sum === '3 stale variables'
+      && canon(slid.values) === canon([['pds3/color/surface/raised', STALE], ['pds3/color/surface/sunken', STALE], ['pds3/color/ink/muted', STALE]])
+      && slid.note === 'A collection is removed as a whole. Keep it with its checkbox.' && slid.boxes === 0 && slid.focus === 'update-slide-back' && !slid.list
+      && slid.foot === 'Removing 28 of 41 items',
+      `${where}: #5198 s4 Clean up slide-over: a collection's chevron slides over to its stale variables, each its full path and Stale, no checkboxes, the board's note, the foot kept (${JSON.stringify(slid)})`);
+    const ms = await measure(page, `${where} / Clean up, a collection`, 'figma', w);
+    check(ms, `${where} / Clean up, a collection`, columnOf('figma', w), w === 380 ? INSPECT_NARROW_FLOOR : PLACE_FLOOR, { extra: ['[data-p3="clean-prune-confirm"]'] });
+    await page.keyboard.press('Escape');
+    await settle(page);
+    const back = await page.evaluate(() => ({ list: !!document.querySelector('[data-p3="clean-master"]'), open: !!document.querySelector('[data-p3="update-drawer"]'),
+      focus: document.activeElement?.getAttribute('data-key') ?? null }));
+    ok(back.list && back.open && back.focus === 'clean-open=color',
+      `${where}: #5198 s4 Clean up slide-over: Escape steps back to the list, the drawer still open, focus on the chevron that opened it (${JSON.stringify(back)})`);
+    const mr = await measure(page, `${where} / Clean up, rows held`, 'figma', w);
+    check(mr, `${where} / Clean up, rows held`, columnOf('figma', w), w === 380 ? INSPECT_NARROW_FLOOR : PLACE_FLOOR, { extra: ['[data-p3="clean-prune-confirm"]', '[data-p3="clean-master"]'] });
+    // One Remove runs every removal, one after another, each told the rows held.
     const q0 = await page.evaluate(() => window.__q.length);
-    const sent = () => page.evaluate((n) => window.__q.slice(n).map((m) => m.type === 'prune' ? `prune:${m.confirm}` : m.type === 'panels-clean' ? `panels:${m.confirm}` : m.type === 'style-guide-cleanup' ? `tables:${m.ids.join(',')}` : null).filter(Boolean), q0);
+    const sent = () => page.evaluate((n) => window.__q.slice(n).map((m) => m.type === 'prune' ? `prune:${m.confirm}:${JSON.stringify(m.hold ?? null)}` : m.type === 'panels-clean' ? `panels:${m.confirm}:${JSON.stringify(m.hold ?? null)}` : m.type === 'style-guide-cleanup' ? `tables:${m.ids.join(',')}` : null).filter(Boolean), q0);
     await hooks.click(page.locator('[data-p3="clean-prune-confirm"]'));
     await settle(page);
     const s1 = await sent();
-    await postMsg(page, { type: 'prune-result', ok: true, applied: true, count: 8, summary: 'Removed 8 stale items.' });
+    await postMsg(page, { type: 'prune-result', ok: true, applied: true, count: 6, summary: 'Removed 6 stale items.' });
     await settle(page);
     const s2 = await sent();
     // #4927 (review nit 3): closed and opened again onto Clean up while the panels' removal is out, the dialog asks for
@@ -23087,23 +23166,43 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380], ['dar
     await hooks.click(page.locator('[data-p3="update-tab-clean"]'));
     await settle(page);
     const s2b = await sent();
-    ok(JSON.stringify(s2b) === JSON.stringify(['prune:true', 'panels:true']),
+    const PRUNE = 'prune:true:{"styles":[],"collections":["size"],"modes":[],"furniture":[]}';
+    const PANELS = 'panels:true:["s2"]';
+    ok(canon(s2b) === canon([PRUNE, PANELS]),
       `${where}: #4927 Clean up rows: opened again while Remove's removals run, it asks for no dry run beside them (${JSON.stringify(s2b)})`);
-    await postMsg(page, { type: 'panels-clean-result', ok: true, applied: true, drawn: 2, removable: 0, removed: 30, kept: 2 });
+    await postMsg(page, { type: 'panels-clean-result', ok: true, applied: true, drawn: 12, removable: 10, removed: 20, kept: 2, sets: [SETS[1]] });
     await settle(page);
     const s3 = await sent();
-    ok(JSON.stringify(s1) === JSON.stringify(['prune:true']) && JSON.stringify(s2) === JSON.stringify(['prune:true', 'panels:true']) && JSON.stringify(s3) === JSON.stringify(['prune:true', 'panels:true', 'tables:t1,t2,t3']),
-      `${where}: #4878 Clean up rows: one Remove removes every row's items, one after another, each on the answer before (${JSON.stringify([s1, s2, s3])})`);
-    await postMsg(page, { type: 'style-guide-cleanup-result', ok: true, removed: ['t1', 't2', 't3'], summary: '3 tables removed' });
+    ok(canon(s1) === canon([PRUNE]) && canon(s2) === canon([PRUNE, PANELS]) && canon(s3) === canon([PRUNE, PANELS, 'tables:t1,t3']),
+      `${where}: #5198 s4 Clean up Remove: one Remove removes every row not held, one removal after another, each on the answer before, each told what is held (${JSON.stringify([s1, s2, s3])})`);
+    await postMsg(page, { type: 'style-guide-cleanup-result', ok: true, removed: ['t1', 't3'], summary: '2 tables removed' });
     await settle(page);
+    // #5198 slice 4: the master, pressed while every row is checked, holds every one, and Remove has nothing to take.
+    step = 'Clean up, the master';
+    await page.keyboard.press('Escape');
+    await settle(page);
+    await hooks.click(page.locator('[data-p3="update-file"]'));
+    await hooks.click(page.locator('[data-p3="update-tab-clean"]'));
+    await postMsg(page, { type: 'prune-result', ok: true, applied: false, count: 8, summary: 'the paragraph', previewHash: 'h5198', groups: G4878 });
+    await postMsg(page, { type: 'style-guide-result', ok: true, lines: [], retired: [{ id: 't2', name: 'Opacity' }] });
+    await page.waitForFunction(() => document.querySelector('[data-p3="clean-master"]')?.getAttribute('aria-checked') === 'true', null, { timeout: 5000 }).catch(() => {});
+    await hooks.click(page.locator('[data-p3="clean-master"]'));
+    await settle(page);
+    const none = await list();
+    ok(none.master === 'false' && none.rows.every((x) => x[3] === 'false' && x[4] === 'true') && none.label === 'Remove 0 items'
+      && await page.evaluate(() => document.querySelector('[data-p3="clean-prune-confirm"]')?.disabled === true),
+      `${where}: #5198 s4 Clean up master: pressed with every row checked, it holds every row, and Remove is off (${JSON.stringify({ master: none.master, label: none.label })})`);
+    await hooks.click(page.locator('[data-p3="clean-master"]'));
+    await settle(page);
+    ok((await list()).master === 'true', `${where}: #5198 s4 Clean up master: pressed again, every row is back in`);
     // #4927 (review nit 2): a prune that fails stops the rest. Remove posts the prune; the host refuses it (`ok:false`, as
     // `main.ts` posts a refusal); no panels and no tables removal follows. MUTATION: `advance` without its stop on a
     // failed prune (`shell/update-file.ts`) → `#4927 Clean up rows: a failed prune stops …`, by name.
     step = 'Clean up, a failed prune';
-    await postMsg(page, { type: 'panels-clean-result', ok: true, applied: false, drawn: 32, removable: 30, removed: 0, kept: 0 });
+    await postMsg(page, { type: 'panels-clean-result', ok: true, applied: false, drawn: 32, removable: 30, removed: 0, kept: 0, sets: SETS });
     await postMsg(page, { type: 'prune-result', ok: true, applied: false, count: 8, summary: 'the paragraph', previewHash: 'h4927', groups: G4878 });
     await postMsg(page, { type: 'style-guide-result', ok: true, lines: [], retired: [{ id: 't4', name: 'Elevation' }] });
-    await page.waitForFunction(() => document.querySelectorAll('[data-p3="clean-rows"] > li').length === 5, null, { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => document.querySelectorAll('[data-p3="clean-pick"]').length === 7, null, { timeout: 5000 }).catch(() => {});
     const q1 = await page.evaluate(() => window.__q.length);
     const sentFail = () => page.evaluate((n) => window.__q.slice(n).map((m) => m.type === 'prune' ? `prune:${m.confirm}` : m.type === 'panels-clean' ? `panels:${m.confirm}` : m.type === 'style-guide-cleanup' ? `tables:${m.ids.join(',')}` : null).filter(Boolean), q1);
     await hooks.click(page.locator('[data-p3="clean-prune-confirm"]'));
@@ -23116,7 +23215,7 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380], ['dar
       `${where}: #4927 Clean up rows: a failed prune stops the panels and tables removals after it (${JSON.stringify([f1, f2])})`);
     await postMsg(page, { type: 'style-guide-result', ok: true, lines: [], retired: [] });
     // The panels' count put back as the removal left it, which the Documentation step below reads.
-    await postMsg(page, { type: 'panels-clean-result', ok: true, applied: true, drawn: 2, removable: 0, removed: 30, kept: 2 });
+    await postMsg(page, { type: 'panels-clean-result', ok: true, applied: true, drawn: 2, removable: 0, removed: 30, kept: 2, sets: [] });
     await settle(page);
     await page.keyboard.press('Escape');
     step = 'panels not added: Docs';
@@ -23560,9 +23659,15 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
     ok(JSON.stringify(r1.reading) === '["Reading this file… · page 24 of 60",0.4,"The panel works meanwhile. Counts may still change."]', `${where}: Q3170.1 A: then "page 24 of 60", the bar at 0.4 (${JSON.stringify(r1.reading)})`);
     const mr = await measure(page, `${where} / reading`, 'figma', w);
     check(mr, `${where} / reading`, columnOf('figma', w), w === 380 ? INSPECT_NARROW_FLOOR : PLACE_FLOOR);
+    // #5190: the read line stays through the hand-edit pass, which is still the scan, and goes with its finish reading.
+    // MUTATION: the read cleared by the full read at open again (`stripHears`) → this arm, by name.
     await postMsg(page, { ...T_FILE, atOpen: true });
     await settle(page);
-    ok((await runView(page)).reading === null, `${where}: Q3170.1 A: the read line goes once the full read at open lands`);
+    const r2 = (await runView(page)).reading;
+    await postMsg(page, { type: 'run-progress', run: 'read', phase: 'finish', item: null, done: 60, total: 60 });
+    await settle(page);
+    const r3 = (await runView(page)).reading;
+    ok(r2 !== null && r3 === null, `${where}: Q3170.1 A, #5190: the read line stays once the full read at open lands, through the hand-edit pass, and goes with the scan's finish (${JSON.stringify([r2, r3])})`);
     // ── the update step ──
     step = 'Update file, the update step';
     // #4762: the file has drawn its style guides and one is stale, so Style guides is listed, ticked; unticked below.
@@ -23789,7 +23894,9 @@ const holds3305 = (where, f, names) => {
   for (const [k, what] of names.ui) ok(ui(f[k]), `#3305 ${where}: ${what} stays ${UI_3305} in the UI face (read ${JSON.stringify(f[k])})`);
 };
 const ROW_MONO_3305 = [['summary', "a run's console lines (.p3-op-summary)"], ['publish', "the publish description (.p3-op-publish-text)"]];
-const ROW_UI_3305 = [['subject', "a bad result's cause, its set (.p3-op-cause-subj)"], ['reason', "a cause's reasons (.p3-op-cause-reasons)"], ['title', "the row's title (.p3-op-head b)"]];
+// #5198 slice 5: the row's title left this list. A run's row names it at the Queue's row size, and its open receipt at
+// the slide-over's title size (the owner's "all tabs" rows, 2026-12-09); 5198-S5 reads the row's.
+const ROW_UI_3305 = [['subject', "a bad result's cause, its set (.p3-op-cause-subj)"], ['reason', "a cause's reasons (.p3-op-cause-reasons)"]];
 for (const host of ['figma', 'web']) {
   for (const theme of ['light', 'dark']) {
     for (const w of [1280, 380]) {
@@ -23803,8 +23910,9 @@ for (const host of ['figma', 'web']) {
             lines: ['Button was hand-edited.', 'button: 24 variants checked', 'tag: up to date'], publish: 'Button: 24 variants updated.',
             causes: [{ kind: 'bad', subject: 'button', what: 'not updated', reasons: ['Button was hand-edited.'] }] });
           await postMsg(page, { type: 'agent-finished', id: 'm3305', cmd: 'update-components' });
-          // #4992 S4: the rows are History's; they show once the drawer is open on it.
-          await historyOpen(page);
+          // #4992 S4: the rows are History's; they show once the drawer is open on it. #5198 slice 5: its lines are the run's
+          // receipt, opened by its row's chevron.
+          await historyOpen(page, '*');
           await hooks.need(page, '[data-p3="activity-drawer"] [data-p3="op-body"] > [data-p3="op-summary"]', WAIT);
           await hooks.need(page, '[data-p3="activity-drawer"] [data-p3="op-publish-text"]', WAIT);
           await hooks.need(page, '[data-p3="activity-drawer"] [data-p3="op-cause-reasons"]', WAIT);
@@ -23869,8 +23977,9 @@ const READ_3326 = (page) => page.evaluate(() => {
   const causes = row ? [...row.querySelectorAll('[data-p3="op-body"] > [data-p3="op-causes"] [data-p3="op-cause"]')].filter(vis) : [];
   return {
     positional: !!row?.querySelector('.p3-op-reason'),
-    // Before the mono lines: the causes list is the body's first drawn child.
-    first: row ? ([...row.querySelectorAll('[data-p3="op-body"] > *')].find(vis)?.dataset.p3 ?? null) : null,
+    // Before the mono lines: the causes list is the body's first drawn child after the receipt's head (#5198 slice 5: its
+    // back control, title and head line, then for Update file its rows).
+    first: row ? ([...row.querySelectorAll('[data-p3="op-body"] > *')].filter((n) => !n.dataset.p3?.startsWith('history-receipt-')).find(vis)?.dataset.p3 ?? null) : null,
     lines: row ? [...row.querySelectorAll('[data-p3="op-body"] > [data-p3="op-summary"] > li')].map((l) => l.textContent) : [],
     causes: causes.map((c) => ({
       subject: vis(c.querySelector('[data-p3="op-cause-subject"]')) ? c.querySelector('[data-p3="op-cause-subject"]').textContent : null,
@@ -23905,10 +24014,11 @@ const READ_RUN_3326 = (page) => page.evaluate(() => {
   const q = (sel) => [...(body?.querySelectorAll(sel) ?? [])];
   return {
     rows: [...document.querySelectorAll('[data-p3="activity-drawer"] [data-p3="activity-op"]')].map((n) => n.dataset.op),
-    title: row?.querySelector('[data-p3="op-head"] b')?.textContent ?? null,
+    title: row?.querySelector('[data-p3="history-run-name"]')?.textContent ?? null,
     mark: row?.querySelector('[data-p3="op-head"] .p3-op-mark')?.dataset.state ?? null,
     verdict: row?.querySelector('[data-p3="op-head"] [data-p3="op-verdict"]')?.textContent ?? null,
-    order: body ? [...body.children].map((n) => n.dataset.p3 ?? n.className) : [],
+    // #5198 slice 5: what the run held, after the receipt's head and rows (`history-receipt-*`), which 5198-S5 reads.
+    order: body ? [...body.children].filter((n) => !n.dataset.p3?.startsWith('history-receipt-')).map((n) => n.dataset.p3 ?? n.className) : [],
     causes: q(':scope > [data-p3="op-causes"] [data-p3="op-cause"]').map((c) => [c.querySelector('[data-p3="op-cause-subject"]')?.textContent ?? null,
       c.querySelector('[data-p3="op-cause-what"]')?.textContent ?? null, c.querySelector('summary > .p3-op-mark')?.dataset.state ?? null, c.querySelector('.p3-op-cause-step')?.textContent ?? null]),
     notesLabel: body?.querySelector(':scope > [data-p3="op-notes-label"]')?.textContent ?? null,
@@ -23965,8 +24075,8 @@ const runs3326 = async (page, where, w) => {
     `#3326 PR 2 ${where}: no step offers a button; the run offers "Update again" and "Copy details" (step buttons ${a.stepButtons}, next ${JSON.stringify(a.next)})`);
   // "Update again" opens Update file again, and writes nothing by itself.
   await settleWrites(page);
-  await historyOpen(page);
-  await hooks.click(page.locator('[data-p3="activity-op"][data-op="update"] [data-p3="op-again"]'), WAIT);
+  await historyOpen(page, 'update');
+  await hooks.click(page.locator('[data-p3="activity-op"][data-op="update"] [data-p3="op-again"]').first(), WAIT);
   // #4992 S4: History is the drawer's tab, so "Update again" brings the drawer to its Queue.
   const again = await page.evaluate(() => !!document.querySelector('[data-p3="update-drawer"] [data-p3="update-tab-queue"][aria-selected="true"]'));
   const againW = await settleWrites(page);
@@ -24004,8 +24114,9 @@ for (const theme of ['light', 'dark']) {
       await postMsg(page, { type: 'agent-started', id: 'm3326', cmd: 'build-components' });
       await postMsg(page, RUN_3326);
       await postMsg(page, { type: 'agent-finished', id: 'm3326', cmd: 'build-components' });
-      // #4992 S4: the rows are History's; they show once the drawer is open on it.
-      await historyOpen(page);
+      // #4992 S4: the rows are History's; they show once the drawer is open on it. #5198 slice 5: the causes are the run's
+      // receipt, opened by its row's chevron.
+      await historyOpen(page, 'components');
       await hooks.need(page, '[data-p3="activity-drawer"] [data-p3="activity-op"][data-op="components"] [data-p3="op-causes"]', WAIT);
       await page.waitForFunction(() => document.querySelector('[data-p3="activity-op"][data-op="components"] [data-p3="op-causes"]')?.checkVisibility() === true, null, { timeout: 5000 }).catch(() => {});
       const r = await READ_3326(page);
@@ -24364,7 +24475,8 @@ console.log(`\n#3150 — the chrome's motion: declared, live, reduced, settled\n
       await page.waitForFunction(() => !!document.querySelector('[data-p3="activity-op"][data-op="update"][data-state="ok"]'), null, { timeout: 5000 });
       await historyOpen(page);
       await settleAll(page, cdp);
-      // Expand: an operation's row opens its lines.
+      // Expand: an operation's row opens its lines. #5198 slice 5: the row's chevron opens the run's receipt in the list's
+      // place, on the same fade.
       step = 'an operation row';
       // #3326 PR 2 (Q3326.4 A): the theme ran as Update file's step, so its lines are on the run's row.
       const opBody = '[data-p3="activity-op"][data-op="update"] [data-p3="op-body"]';
@@ -24378,7 +24490,8 @@ console.log(`\n#3150 — the chrome's motion: declared, live, reduced, settled\n
         `${where}: an operation's lines fade in a short step down on ${SMALL}ms, the enter curve (read ${fmt(oIn)})`);
       else ok(!!oIn && oIn.every((a) => a.moves.length === 0) && one(oIn, 'opacity')?.dur === REDUCED, `${where}: an operation's lines crossfade in on ${REDUCED}ms and move no transform (read ${fmt(oIn)})`);
       await settleAll(page, cdp);
-      await updatesClosed(page);
+      // #5198 slice 5: closed by its collapse control; Escape would step back from the receipt first (Q5198.6 A).
+      await hooks.click(page.locator('[data-p3="update-collapse"]'));
       await settleAll(page, cdp);
       await slow();
       await historyOpen(page);
@@ -25178,11 +25291,12 @@ if (runs('3391')) {
 } // 3391
 // #3471 (owner decisions Q91 A, Q92 A): a run's time reads as clock time, "9:25 AM", never "09:25", which read as a
 // duration; a run from an earlier day also shows its date, "Nov 6, 9:25 AM". Measured as rendered in the plugin's
-// History (#4992 S4; the Activity drawer until then, whose bar row went with it): its row and its Earlier results. The page's clock and zone are fixed here, not the host's: the
+// History (#4992 S4; the Activity drawer until then, whose bar row went with it): its rows and a receipt's head (#5198
+// slice 5; its Earlier results until then). The page's clock and zone are fixed here, not the host's: the
 // zone America/Los_Angeles (UTC−8 in November 2026) and the locale de-DE, so a formatter that read UTC or the locale
 // would read differently. The expected words are literals.
 // MUTATIONS (each after a `wip:` commit): `runTime` back to `HH:MM` → `#3471 … the row reads "9:05 PM"` and its siblings;
-// the date dropped → `#3471 … the earlier result reads "Nov 6, 9:25 AM"`.
+// the date dropped from `runStamp` → `#3471 … the earlier run's receipt reads "Nov 6, 9:25 AM"`.
 if (runs('3471')) {
   console.log(`\nActivity: a run's time is clock time (#3471)\n${'='.repeat(78)}`);
   const where = '3471 figma light 1280';
@@ -25205,27 +25319,31 @@ if (runs('3471')) {
     step = 'second read-back';
     await page.clock.setFixedTime(DAY2);
     await page.evaluate(() => window.postMessage({ pluginMessage: { type: 'seed-info', ok: true, present: true, summary: 'Contract holds: 413 variables checked.', failed: 0 } }, '*'));
-    await page.waitForFunction(() => !!document.querySelector('[data-p3="activity-op"][data-op="readback"] [data-p3="op-history-entry"]'), null, { timeout: 5000 });
+    // #5198 slice 5: each run is its own row, so the second Read-back lands as a row above the first.
+    await page.waitForFunction(() => document.querySelectorAll('[data-p3="activity-op"][data-op="readback"]').length === 2, null, { timeout: 5000 });
     step = 'open';
     // #4992 S4: History, the Updates drawer's tab, in place of the Activity drawer.
     await historyOpen(page);
     await page.waitForFunction(() => document.querySelector('[data-p3="activity-drawer"]')?.dataset.open === 'true', null, { timeout: 5000 });
-    const row = page.locator('[data-p3="activity-op"][data-op="readback"]');
-    // A clean result collapses its row (#483), so open it to reach its Earlier results.
-    if (await row.locator('[data-p3="op-head"]').getAttribute('aria-expanded') !== 'true') await hooks.click(row.locator('[data-p3="op-head"]'));
-    await hooks.click(row.locator('[data-p3="op-history"] > summary'));
     await settle(page);
     const t = await page.evaluate(() => {
       const vis = (n) => { if (!n) return false; const r = n.getBoundingClientRect(); return r.width >= 1 && r.height >= 1; };
       const shown = (n) => (vis(n) ? n.textContent : null);
-      const r = document.querySelector('[data-p3="activity-op"][data-op="readback"]');
       return {
-        row: shown(r?.querySelector('[data-p3="op-head"] .p3-op-when')),
-        earlier: [...(r?.querySelectorAll('[data-p3="op-history-entry"] .p3-op-when') ?? [])].map(shown),
+        rows: [...document.querySelectorAll('[data-p3="activity-op"][data-op="readback"] [data-p3="history-run-when"]')].map(shown),
+        days: [...document.querySelectorAll('[data-p3="history-day-label"]')].map(shown),
       };
     });
-    ok(t.row === '9:05 PM', `#3471 ${where}: the row reads "9:05 PM", today's run with no date (got ${JSON.stringify(t.row)})`);
-    ok(t.earlier.length === 1 && t.earlier[0] === 'Nov 6, 9:25 AM', `#3471 ${where}: the earlier result reads "Nov 6, 9:25 AM", its date shown (got ${JSON.stringify(t.earlier)})`);
+    // #5198 slice 5: the run's row reads its clock time under its day's label; the date moved from the row to the label.
+    ok(t.rows[0] === '9:05 PM', `#3471 ${where}: the row reads "9:05 PM", today's run with no date (got ${JSON.stringify(t.rows)})`);
+    ok(t.rows[1] === '9:25 AM' && JSON.stringify(t.days) === '["Today","Yesterday"]',
+      `#3471 ${where}: the earlier run reads "9:25 AM" under "Yesterday", its day on its label (got ${JSON.stringify(t)})`);
+    // The receipt's head carries the date whatever the day (#5198 slice 5: brand · when it ran · engine version).
+    await hooks.click(page.locator('[data-p3="activity-op"][data-op="readback"] [data-p3="op-head"]').nth(1));
+    await settle(page);
+    const head = await page.evaluate(() => [...document.querySelectorAll('[data-p3="history-receipt-head"]')].find((n) => n.checkVisibility())?.textContent ?? null);
+    ok(/ · Nov 6, 9:25 AM · engine \d+\.\d+\.\d+$|^Nov 6, 9:25 AM · engine \d+\.\d+\.\d+$/.test(head ?? ''),
+      `#3471 ${where}: the earlier run's receipt reads "Nov 6, 9:25 AM", its date shown (got ${JSON.stringify(head)})`);
     await (SHOTS ? page.screenshot({ path: join(SHOTS, 's3471-plugin-light-1280-run-time.png') }) : null);
     ok(errors.length === 0, `${where}: 0 console errors${errors.length ? ` — ${errors.slice(0, 2).join(' | ')}` : ''}`);
   } catch (e) {
@@ -28748,6 +28866,510 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
 }
 } // 5198-S2
 // =============================================================================================
+// #5198 slice 3 — THE QUEUE TILES: each row draws its component's own glyph (drawings approved by the owner, 2026-12-14)
+// =============================================================================================
+// The plugin, light and dark at 1280 and light at 380, at deviceScaleFactor 2 so a tile's pixels can be read. The file
+// holds Button, Tag, Icon and Focus ring: Tag due on its settings, Icon due and blocked by the check, Focus ring's
+// updates off; Toggle button, Dialog and Badge queued; Theme due. Each row is read as drawn:
+//   · every component row's tile draws that component's glyph (`data-tile` is the row's id), the Theme row draws Theme's,
+//     and no row draws a stand-in (a chrome glyph, `data-glyph`), in the Queue and in the run's rows, but for Can't
+//     update's Icon, which keeps its lock where a due row has its box (#3712, Q-UD2);
+//   · the inks render as drawn, read off the tile's own pixels: a FILL (Toggle button's body, at grid 5,12) is the ink; a
+//     FAINT FILL (Dialog's scrim, at 3.5,12) is the ink at 40% over the tile; a CUT (Dialog's button, its box averaged) is cut clean
+//     through to the tile, at most 10% of the ink left; a FAINT (Code input's side cell) is the ink at 40%.
+// INDEPENDENCE (docs/34): the expected tiles and points are literals typed from the approved drawings (`build.mjs` on
+// `claude/5198-glyph-drawings`) and the fixture, never read from `tile-glyphs.ts` or the catalog. The colors are the
+// tile's own computed ink and ground.
+// Mutations, each failing by name: a component row drawn with the stand-in (`tileOf`'s `{ comp: id }` as
+// `{ stand: 'diamonds' }` on the added rows) → `5198-S3 … each row draws its own glyph …`; a run row's tile dropped
+// (`tileOf` dropped from `runBody`'s row) → `5198-S3 … the run's rows …`; a fill drawn as an outline (`solid` false) → `5198-S3 … FILL …`;
+// the faint opacity dropped → `5198-S3 … FAINT FILL …`; the cut mask not applied (no `mask` on the group) → `5198-S3 … CUT …`; the cut fill's black outline dropped (back to inheriting the tile's ink) → `5198-S3 … CUT …` in light and dark; a faint layer at full ink → `5198-S3 … FAINT …`.
+if (runs('5198-S3')) {
+console.log(`\n#5198 slice 3 — the Queue tiles: each row draws its component's own glyph\n${'='.repeat(78)}`);
+const S3_PRESENT = ['button', 'tag', 'icon', 'focus-ring'];
+const S3_QUEUED = ['toggle-button', 'dialog', 'badge', 'code-input'];
+const S3_FILE = { type: 'file-sets', present: S3_PRESENT, setUp: true, queued: S3_QUEUED,
+  due: { button: { state: 'current' }, tag: { state: 'due', reason: 'definition' }, icon: { state: 'due', reason: 'definition' }, 'focus-ring': { state: 'off', by: 'designer' } } };
+const S3_CHECK = { type: 'update-check', previewHash: 'H-5198-S3', missing: [], refused: [], sets: [
+  { def: 'tag', hash: 't', members: 30, update: 4, add: 0, drop: 0, handEdited: 0, noBaseline: 0, blocked: false, upToDate: false },
+  { def: 'icon', hash: 'i', members: 12, update: 0, add: 0, drop: 0, handEdited: 0, noBaseline: 0, blocked: true, upToDate: false, reasons: ['fonts: Inter will not load'] }] };
+/** Each visible row: its id, the tile its glyph names (`data-tile`), and a stand-in's chrome glyph name if one is drawn. */
+const s3Tiles = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((r) => r.getClientRects().length).map((r) => {
+  const svg = r.querySelector(':scope > .p3-upd-tile > svg');
+  return [r.dataset.id, svg?.dataset.tile ?? null, svg?.dataset.glyph ?? null];
+}), sel);
+/** A tile's pixels at grid points (the glyph's 24-unit grid), with the tile's own ink and ground, decoded by the page. */
+const s3Pixels = async (page, sel, pts) => {
+  const svg = page.locator(sel).first();
+  if (!(await svg.count())) return null;
+  const box = await svg.boundingBox();
+  if (!box) return null;
+  const png = (await page.screenshot({ clip: box })).toString('base64');
+  return page.evaluate(([b64, s, points]) => new Promise((done) => {
+    const el = document.querySelector(s);
+    const tile = el.closest('.p3-upd-tile');
+    const rgb = (c) => (/^rgba?\(([^)]+)\)$/.exec(c)?.[1].split(/[,\s/]+/).filter(Boolean).slice(0, 3).map(Number) ?? null);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      // A point, or a box (x1, y1, x2, y2) averaged: a cut's pixels blend at its edges, so a box reads it as a whole.
+      // A fifth element true reads the box's most ink-like pixel: a line thinner than a pixel row is never averaged away.
+      const at = ([x1, y1, x2 = x1, y2 = y1, peak = false]) => {
+        const X = Math.floor((x1 / 24) * img.width), Y = Math.floor((y1 / 24) * img.height);
+        const W = Math.max(1, Math.floor((x2 / 24) * img.width) - X), H = Math.max(1, Math.floor((y2 / 24) * img.height) - Y);
+        const d = g.getImageData(X, Y, W, H).data;
+        if (peak) {
+          const gr = rgb(getComputedStyle(tile).backgroundColor);
+          let best = [0, 0, 0], far = -1;
+          for (let i = 0; i < d.length; i += 4) {
+            const px = [d[i], d[i + 1], d[i + 2]], dd = Math.hypot(...px.map((v, k) => v - gr[k]));
+            if (dd > far) { far = dd; best = px; }
+          }
+          return best;
+        }
+        const sum = [0, 0, 0];
+        for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += d[i + k];
+        return sum.map((v) => Math.round(v / (d.length / 4)));
+      };
+      done({ ink: rgb(getComputedStyle(el).color), ground: rgb(getComputedStyle(tile).backgroundColor), px: points.map(at) });
+    };
+    img.onerror = () => done(null);
+    img.src = `data:image/png;base64,${b64}`;
+  }), [png, sel, pts]);
+};
+const near = (a, b, tol = 24) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= tol);
+const mix = (ink, ground, t) => ink.map((v, i) => Math.round(ground[i] + t * (v - ground[i])));
+for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
+  const where = `5198-S3 figma ${theme} ${w}`;
+  const { ctx, page, errors } = await open({ host: 'figma', theme, w, h: w === 380 ? 760 : 900, scale: 2 });
+  let step = 'the Queue';
+  try {
+    await postMsg(page, S3_FILE);
+    await postMsg(page, { type: 'file-due', seq: 5e6, present: S3_PRESENT, theme: true, due: {}, queued: S3_QUEUED });
+    await hooks.click(page.locator('[data-p3="update-file"]'), WAIT);
+    await hooks.need(page, '[data-p3="update-drawer"]', WAIT);
+    await postMsg(page, S3_FILE);
+    await postMsg(page, S3_CHECK);
+    await page.waitForFunction(() => document.querySelector('[data-p3="update-go"]')?.disabled === false, null, WAIT).catch(() => {});
+    await settle(page);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `5198-s3-queue-${theme}-${w}.png`) });
+    const q = (await s3Tiles(page, '[data-p3="update-drawer"] .p3-upd-pick')).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    // The rows shown: Can't update's Icon, Theme, the three added sets and Tag; Unchanged and Updates off stay closed.
+    // Icon keeps its lock where a due row has its box (#3712, Q-UD2), the one stand-in left on a component row.
+    const WANT = [['badge', 'badge', null], ['code-input', 'code-input', null], ['dialog', 'dialog', null], ['icon', null, 'lock'], ['tag', 'tag', null], ['theme', 'theme', null], ['toggle-button', 'toggle-button', null]];
+    ok(JSON.stringify(q) === JSON.stringify(WANT),
+      `${where}: #5198 slice 3: each row draws its own glyph, the component's (or Theme's), never a stand-in; Can't update keeps its lock (${JSON.stringify(q)})`);
+    step = 'FILL';
+    const tb = await s3Pixels(page, '.p3-upd-pick[data-id="toggle-button"] svg[data-tile]', [[5, 12]]);
+    ok(!!tb && near(tb.px[0], tb.ink) && !near(tb.ink, tb.ground),
+      `${where}: #5198 slice 3 FILL: Toggle button's body is solid, its pixel at grid 5,12 is the tile's ink (${JSON.stringify(tb)})`);
+    step = 'FAINT FILL and CUT';
+    const dg = await s3Pixels(page, '.p3-upd-pick[data-id="dialog"] svg[data-tile]', [[3.5, 12], [13, 13.5, 15.5, 14.5], [7, 12]]);
+    ok(!!dg && near(dg.px[0], mix(dg.ink, dg.ground, 0.4), 16),
+      `${where}: #5198 slice 3 FAINT FILL: Dialog's scrim is the ink at 40% over the tile, at grid 3.5,12 (${JSON.stringify(dg && [dg.px[0], mix(dg.ink, dg.ground, 0.4)])})`);
+    // The cut's box, averaged, is the tile: of the ink's distance from the ground, at most 10% is left there, so a real cut
+    // passes and a half-tone (the outline inheriting the tile's ink left ~45%) fails, in either theme. Uncut, it is the ink.
+    const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+    const left = dg ? dist(dg.px[1], dg.ground) / dist(dg.ink, dg.ground) : 1;
+    ok(!!dg && near(dg.px[2], dg.ink) && left <= 0.1,
+      `${where}: #5198 slice 3 CUT: Dialog's panel is the ink (grid 7,12), and its button (13,13.5 to 15.5,14.5, inside the drawn 12.5,13 to 16,15) is cut clean through to the tile, ${(left * 100).toFixed(0)}% of the ink left, at most 10% (${JSON.stringify(dg && [dg.px[2], dg.px[1], dg.ink, dg.ground])})`);
+    step = 'FAINT';
+    const cd = await s3Pixels(page, '.p3-upd-pick[data-id="code-input"] svg[data-tile]', [[3.5, 5.5, 5.5, 6.5, true]]);
+    ok(!!cd && near(cd.px[0], mix(cd.ink, cd.ground, 0.4), 16) && !near(cd.px[0], cd.ink, 16),
+      `${where}: #5198 slice 3 FAINT: Code input's side cell outline is the ink at 40% over the tile, its most ink-like pixel across grid 3.5,5.5 to 5.5,6.5 (${JSON.stringify(cd && [cd.px[0], mix(cd.ink, cd.ground, 0.4), cd.ink])})`);
+    step = 'the run';
+    await page.locator('[data-p3="update-go"]').focus();
+    await page.keyboard.press('Enter');
+    await settle(page);
+    const rr = (await s3Tiles(page, '[data-p3="update-drawer"] [data-p3="update-run-row"]')).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    const RUN = [['badge', 'badge', null], ['code-input', 'code-input', null], ['dialog', 'dialog', null], ['tag', 'tag', null], ['theme', 'theme', null], ['toggle-button', 'toggle-button', null]];
+    ok(JSON.stringify(rr) === JSON.stringify(RUN),
+      `${where}: #5198 slice 3: the run's rows each draw their own glyph beside their mark (${JSON.stringify(rr)})`);
+    ok(errors.length === 0, `${where}: 0 console errors${errors.length ? ` — ${errors.slice(0, 2).join(' | ')}` : ''}`);
+  } catch (e) {
+    ok(false, `${where}: the case stopped at "${step}" — ${stopped(e)}`);
+  } finally { await ctx.close(); }
+}
+} // 5198-S3
+if (runs('5198-S5')) {
+console.log(`\n#5198 slice 5 — History: one row per run, and the run's receipt\n${'='.repeat(78)}`);
+/** Runs at fixed local times: today 9:05 AM, yesterday 4:10 PM, and ten days ago 11:30 AM. */
+const s5At = (daysAgo, hh, mm) => { const d = new Date(); d.setDate(d.getDate() - daysAgo); d.setHours(hh, mm, 0, 0); return d.toISOString(); };
+const S5_AT = { today: s5At(0, 9, 5), yesterday: s5At(1, 16, 10), older: s5At(10, 11, 30) };
+const S5_KEPT = { type: 'history-kept', you: 'Cy Park', runs: [
+  { op: 'update', kind: 'warn', verdict: 'File updated with a warning', at: S5_AT.today, took: '1:04', agent: false, by: 'Ana Lopez', summary: null, lines: [], causes: [],
+    steps: [{ title: 'Update', op: 'components', state: 'warn', words: '⚠ updated 1 set', lines: ['button: 24 in place'], causes: [], publish: null }],
+    publish: null, failed: 0, engine: '0.240.0', brand: 'Prism3',
+    rows: [{ group: 'Can’t update', name: 'Popover', word: 'Can’t update', tone: 'blocked', tile: { stand: 'lock' } },
+      { group: 'Components · out of date', name: 'Button', word: 'Updated', tone: 'ok', tile: { comp: 'button' } },
+      { group: 'Components · out of date', name: 'Tag', word: 'Held', tone: 'held', tile: { comp: 'tag' } }] },
+  { op: 'components', kind: 'ok', verdict: '✓ built Button', at: S5_AT.yesterday, took: null, agent: true, by: 'Ben Okafor', summary: 'Button built', lines: ['Button built'], causes: [], steps: [], publish: null, failed: 0, engine: '0.239.0' },
+  { op: 'apply', kind: 'bad', verdict: '✗ Apply theme failed', at: S5_AT.older, took: null, agent: false, by: 'Ana Lopez', summary: 'fonts: Inter will not load', lines: ['fonts: Inter will not load'], causes: [], steps: [], publish: null, failed: 0, engine: null, brand: 'Prism3' },
+] };
+/** History as drawn: its day labels, its rows (op, name, second line, time, word, Agent tag shown) that show, the receipt
+ *  that shows, and focus. Read from the DOM by hook; the expected words below are typed, never read from the source. */
+const s5Read = (page) => page.evaluate(() => {
+  const hist = document.querySelector('[data-p3="activity-drawer"]');
+  const t = (n) => (n?.textContent ?? null);
+  const vis = (n) => !!n && n.checkVisibility();
+  const rows = [...(hist?.querySelectorAll('[data-p3="activity-op"]') ?? [])];
+  const open = rows.find((r) => vis(r.querySelector(':scope > [data-p3="op-body"]')));
+  const body = open?.querySelector(':scope > [data-p3="op-body"]');
+  const a = document.activeElement;
+  return {
+    days: [...(hist?.querySelectorAll('[data-p3="history-day-label"]') ?? [])].filter(vis).map(t),
+    rows: rows.filter((r) => vis(r.querySelector('[data-p3="op-head"]'))).map((r) => [r.dataset.op, t(r.querySelector('[data-p3="history-run-name"]')), t(r.querySelector('[data-p3="op-verdict"]')),
+      t(r.querySelector('[data-p3="history-run-when"]')), t(r.querySelector('[data-p3="history-run-word"]')), vis(r.querySelector('.p3-op-agent')), !!r.querySelector('[data-p3="op-head"] > .p3-upd-tile svg')]),
+    receipt: body ? { op: open.dataset.op, others: rows.filter((r) => r !== open && r.checkVisibility()).length, title: t(body.querySelector('[data-p3="history-receipt-title"]')),
+      head: t(body.querySelector('[data-p3="history-receipt-head"]')), sub: t(body.querySelector('[data-p3="history-receipt-sub"]')),
+      groups: [...body.querySelectorAll('[data-p3="history-receipt-group"] [data-p3="update-group-title"]')].map(t),
+      rows: [...body.querySelectorAll('[data-p3="history-receipt-row"]')].map((r) => [r.querySelector('.p3-upd-setname')?.textContent ?? null, t(r.querySelector('[data-p3="history-receipt-word"]')), r.dataset.tone]),
+      by: t(body.querySelector('[data-p3="op-by"]')), back: body.querySelector('[data-p3="history-back"]')?.getAttribute('aria-label') ?? null } : null,
+    focus: a?.dataset.key ?? a?.getAttribute('data-p3') ?? null,
+    focusOp: a?.closest('[data-p3="activity-op"]')?.dataset.op ?? null,
+    open: !!document.querySelector('[data-p3="update-drawer"]'),
+    geo: rows.filter((r) => vis(r.querySelector('[data-p3="op-head"]'))).map((r) => {
+      const hd = r.querySelector('[data-p3="op-head"]').getBoundingClientRect();
+      const nm = r.querySelector('[data-p3="history-run-name"]'), ln = r.querySelector('[data-p3="op-verdict"]'), wd = r.querySelector('[data-p3="history-run-word"]');
+      return [Math.round(hd.height), getComputedStyle(nm).fontSize, getComputedStyle(ln).fontSize, Math.round(wd.getBoundingClientRect().top - nm.getBoundingClientRect().top), Math.round(wd.getBoundingClientRect().right - hd.right)];
+    }),
+    locks: body ? [...body.querySelectorAll('[data-p3="history-receipt-row"][data-tone="blocked"]')].map((r) => r.querySelectorAll('svg').length) : null,
+  };
+});
+/** The oracle: the day label, the clock and the receipt's when, by the browser's own `Intl`, never by `run-time.ts`. */
+const s5Words = (page) => page.evaluate((at) => {
+  const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const clock = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return { older: day(at.older), clock: { today: clock(at.today), yesterday: clock(at.yesterday), older: clock(at.older) },
+    when: { today: `${day(at.today)}, ${clock(at.today)}`, yesterday: `${day(at.yesterday)}, ${clock(at.yesterday)}` } };
+}, S5_AT);
+for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
+  const where = `5198-S5 figma ${theme} ${w}`;
+  const { ctx, page, errors } = await open({ host: 'figma', theme, w, h: w === 380 ? 760 : 900 });
+  let step = 'the kept runs';
+  try {
+    await postMsg(page, S5_KEPT);
+    await hooks.click(page.locator('[data-p3="update-file"]'), WAIT);
+    await hooks.need(page, '[data-p3="update-drawer"]', WAIT);
+    await hooks.click(page.locator('[data-p3="update-tab-history"]'), WAIT);
+    await settle(page);
+    const ww = await s5Words(page);
+    const l0 = await s5Read(page);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `5198-S5-list-${theme}-${w}.png`) });
+    // MUTATION: the rows ranked by attention again, not newest first (`entries` sorted failures first) → this arm, by name.
+    ok(JSON.stringify(l0.rows) === JSON.stringify([
+      ['update', 'Update file', 'File updated with a warning', ww.clock.today, 'With problems', false, true],
+      ['components', 'Build set', 'built Button', ww.clock.yesterday, 'Done', true, true],
+      ['apply', 'Apply theme', 'Apply theme failed', ww.clock.older, 'Failed', false, true]]),
+      `${where}: #5198 s5 History lists one row per run, newest first, every operation's together: each its tile, what ran, what it did, its time and its verdict word, an agent's with its Agent tag (${JSON.stringify(l0.rows)})`);
+    // MUTATION: no day labels (`dayOf`'s label left empty) → this arm, by name.
+    ok(JSON.stringify(l0.days) === JSON.stringify(['Today', 'Yesterday', ww.older]) && l0.receipt === null,
+      `${where}: #5198 s5 the runs sit under day labels, "Today", "Yesterday", then the date, and no receipt shows (${JSON.stringify([l0.days, l0.receipt])})`);
+    // MUTATION: the row's columns allowed to wrap again (`.p3-upd-history .p3-op-head.p3-hist-row`'s `flex-wrap: nowrap` dropped),
+    // which at 380 drops "With problems" and its chevron under the name → this arm, by name.
+    ok(l0.geo.length === 3 && l0.geo.every(([, name, line, wordTop, wordRight]) => name === l0.geo[0][1] && name === '14px' && line === '11px' && Math.abs(wordTop) <= 4 && wordRight <= 0),
+      `${where}: #5198 s5 each run row keeps one line of columns, its verdict word level with its name, an 11px second line under a name the Queue's size (${JSON.stringify(l0.geo)})`);
+    step = 'a receipt';
+    await page.locator('[data-p3="activity-op"][data-op="update"] [data-p3="op-head"]').focus();
+    await page.keyboard.press('Enter');
+    await settle(page);
+    const r0 = await s5Read(page);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `5198-S5-receipt-${theme}-${w}.png`) });
+    // MUTATION: the other rows left showing beside the receipt (`el.root.hidden = …` never set) → this arm, by name.
+    ok(r0.receipt?.op === 'update' && r0.receipt.others === 0 && r0.rows.length === 0 && r0.days.length === 0 && r0.receipt.title === 'Update file' && r0.receipt.back === 'Back to History' && r0.focus === 'history-back',
+      `${where}: #5198 s5 the chevron slides to the run's receipt in the list's place: no other row and no day label shows, its title "Update file", focus on "Back to History" (${JSON.stringify([r0.receipt?.op, r0.receipt?.others, r0.rows.length, r0.days, r0.receipt?.title, r0.receipt?.back, r0.focus])})`);
+    // MUTATION: the head's parts in another order (`HISTORY_COPY.head` with the engine first) → this arm, by name.
+    ok(r0.receipt?.head === `Prism3 · ${ww.when.today} · engine 0.240.0` && r0.receipt.by === 'Run by Ana Lopez',
+      `${where}: #5198 s5 the receipt heads with brand · when it ran · engine version, "Prism3 · ${ww.when.today} · engine 0.240.0", then who ran it (${JSON.stringify([r0.receipt?.head, r0.receipt?.by])})`);
+    // MUTATION: the receipt draws no rows (`receiptRowsEl` returns none) → this arm, by name.
+    ok(JSON.stringify(r0.receipt?.groups) === JSON.stringify(['Can’t update', 'Components · out of date'])
+      && JSON.stringify(r0.receipt?.rows) === JSON.stringify([['Popover', 'Can’t update', 'blocked'], ['Button', 'Updated', 'ok'], ['Tag', 'Held', 'held']]) && r0.receipt?.sub === '1 of 1 done · took 1:04',
+      `${where}: #5198 s5 Update file's receipt draws its rows in the Queue's groups, Held and Can't update among them, under "1 of 1 done · took 1:04" (${JSON.stringify([r0.receipt?.groups, r0.receipt?.rows, r0.receipt?.sub])})`);
+    // MUTATION: the Can't update row's mark a lock again (`ROW_MARK.blocked` 'lock') beside its lock tile → this arm, by name.
+    ok(JSON.stringify(r0.locks) === '[1]', `${where}: #5198 s5 a Can't update receipt row draws its lock once, as its tile, not again as its mark (${JSON.stringify(r0.locks)})`);
+    step = 'History hidden and shown again';
+    await hooks.click(page.locator('[data-p3="update-tab-queue"]'), WAIT);
+    await settle(page);
+    const h0 = await s5Read(page);
+    await hooks.click(page.locator('[data-p3="update-tab-history"]'), WAIT);
+    await settle(page);
+    const h1 = await s5Read(page);
+    // Escape answers whether the receipt is open (`receiptOpen`): from a receipt it steps back to the list; from the list it
+    // closes the drawer. Read with it, a receipt still drawn but no longer open is caught too.
+    await page.keyboard.press('Escape');
+    await settle(page);
+    const h2 = await s5Read(page);
+    // MUTATION: History's hiding closes an open receipt (`shown(false)` setting `openKey = null`) → this arm, by name.
+    ok(h0.receipt === null && h1.receipt?.op === 'update' && h1.receipt.others === 0 && h1.rows.length === 0 && h1.receipt.title === 'Update file'
+      && h2.open && h2.receipt === null && h2.rows.length === 3,
+      `${where}: #5198 s5 (Q5198.30) a receipt open when History is hidden for the Queue is still open when History shows again, the same run's, and Escape steps back from it to the list (${JSON.stringify([h0.receipt?.op ?? null, h1.receipt?.op, h1.receipt?.others, h1.rows.length, h1.receipt?.title, h2.open, h2.receipt?.op ?? null, h2.rows.length])})`);
+    await page.locator('[data-p3="activity-op"][data-op="update"] [data-p3="op-head"]').focus();
+    await page.keyboard.press('Enter');
+    await settle(page);
+    step = 'Escape, back to the list';
+    await page.keyboard.press('Escape');
+    await settle(page);
+    const b0 = await s5Read(page);
+    // MUTATION: Escape closes the drawer from a receipt (`activity.back()` dropped from the drawer's Escape) → this arm, by name.
+    ok(b0.open && b0.receipt === null && b0.rows.length === 3 && b0.focusOp === 'update' && b0.days.length === 3,
+      `${where}: #5198 s5 Escape in a receipt steps back to the list, every row and day label shown, focus on the run's row (${JSON.stringify([b0.open, b0.receipt, b0.rows.length, b0.focusOp, b0.days])})`);
+    step = 'a receipt with no brand';
+    await hooks.click(page.locator('[data-p3="activity-op"][data-op="components"] [data-p3="op-head"]'), WAIT);
+    await settle(page);
+    const r1 = await s5Read(page);
+    // MUTATION: an unknown brand drawn as an empty part (`filter(Boolean)` dropped from `HISTORY_COPY.head`) → this arm, by name.
+    ok(r1.receipt?.op === 'components' && r1.receipt.head === `${ww.when.yesterday} · engine 0.239.0` && r1.receipt.rows.length === 0,
+      `${where}: #5198 s5 a run kept with no brand heads its receipt with when and the engine alone, "${ww.when.yesterday} · engine 0.239.0" (${JSON.stringify([r1.receipt?.op, r1.receipt?.head])})`);
+    await hooks.click(page.locator('[data-p3="activity-op"][data-op="components"] [data-p3="history-back"]'), WAIT);
+    await settle(page);
+    const b1 = await s5Read(page);
+    ok(b1.receipt === null && b1.rows.length === 3 && b1.focusOp === 'components',
+      `${where}: #5198 s5 Back returns to the list, focus on the run's row (${JSON.stringify([b1.receipt, b1.rows.length, b1.focusOp])})`);
+    step = 'a run landing on a receipt';
+    await hooks.click(page.locator('[data-p3="activity-op"][data-op="update"] [data-p3="op-head"]'), WAIT);
+    await settle(page);
+    await postMsg(page, { type: 'apply-result', ok: true, headline: '✓ applied', summary: 'theme applied', lines: ['theme applied'] });
+    await settle(page);
+    const l1 = await s5Read(page);
+    // Back only from a receipt still shown, so a landing that closed it fails this arm, not a missing hook.
+    const back2 = page.locator('[data-p3="activity-op"][data-op="update"] [data-p3="history-back"]:visible');
+    if (await back2.count()) await hooks.click(back2, WAIT);
+    await settle(page);
+    const b2 = await s5Read(page);
+    // The new run's place in the list is not read: it is stamped now, and the kept runs sit at fixed local times (9:05 AM today).
+    // MUTATION: a run that lands closes the open receipt (`openKey = null` in the reading handler when a result lands) → this arm, by name.
+    ok(l1.receipt?.op === 'update' && l1.receipt.title === 'Update file' && l1.receipt.others === 0 && l1.rows.length === 0 && b2.rows.length === 4 && b2.rows.filter((x) => x[0] === 'apply').length === 2,
+      `${where}: #5198 s5 (Q5198.36) a run that lands while a receipt is open leaves the reader on that receipt, the new run in the list behind it (${JSON.stringify([l1.receipt?.op ?? null, l1.receipt?.others, l1.rows.length, b2.rows.map((x) => x[0])])})`);
+    await page.keyboard.press('Escape');
+    await settle(page);
+    const c0 = await s5Read(page);
+    ok(!c0.open, `${where}: #5198 s5 Escape at the list closes the drawer, as before (${JSON.stringify(c0.open)})`);
+    // #5453 (Q5198.30 A, the drawer-close half): "an open receipt stays open when the drawer closes or the tab changes".
+    // The tab change is #5446's; this is the drawer closing on a receipt, by the head's own control (Escape would step
+    // back first), then opening again. Reopened, the drawer shows its first tab, so History is asked for again.
+    step = 'the drawer closed on a receipt';
+    await hooks.click(page.locator('[data-p3="update-file"]'), WAIT);
+    await hooks.need(page, '[data-p3="update-drawer"]', WAIT);
+    await hooks.click(page.locator('[data-p3="update-tab-history"]'), WAIT);
+    await settle(page);
+    const dL = await s5Read(page);
+    await page.locator('[data-p3="activity-op"][data-op="update"] [data-p3="op-head"]').focus();
+    await page.keyboard.press('Enter');
+    await settle(page);
+    const d0 = await s5Read(page);
+    await hooks.click(page.locator('[data-p3="update-collapse"]'), WAIT);
+    await settle(page);
+    const d1 = await s5Read(page);
+    await hooks.click(page.locator('[data-p3="update-file"]'), WAIT);
+    await hooks.need(page, '[data-p3="update-drawer"]', WAIT);
+    await hooks.click(page.locator('[data-p3="update-tab-history"]'), WAIT);
+    await settle(page);
+    const d2 = await s5Read(page);
+    // Escape answers whether the receipt is open (`receiptOpen`): from a receipt it steps back to the list, so a receipt
+    // still drawn but no longer open fails here too.
+    await page.keyboard.press('Escape');
+    await settle(page);
+    const d3 = await s5Read(page);
+    // The list is read before the receipt opens: the run Q5198.36's step lands is in it, and Escape returns to that list.
+    // MUTATION: closing the drawer returns History to its list (`close()` gains `if (activity?.receiptOpen()) activity.back();`)
+    // → this arm, by name.
+    ok(d0.receipt?.op === 'update' && !d1.open && d2.open && d2.receipt?.op === 'update' && d2.receipt.title === 'Update file' && d2.receipt.others === 0 && d2.rows.length === 0
+      && d3.open && d3.receipt === null && dL.rows.length >= 3 && JSON.stringify(d3.rows) === JSON.stringify(dL.rows),
+      `${where}: #5453 (Q5198.30) a receipt open when the drawer closes is still open when the drawer opens again on History, the same run's, and Escape steps back from it to the list (${JSON.stringify([d0.receipt?.op ?? null, d1.open, d2.open, d2.receipt?.op ?? null, d2.rows.length, d3.open, d3.receipt?.op ?? null, dL.rows.length, d3.rows.length])})`);
+    ok(errors.length === 0, `${where}: 0 console errors${errors.length ? ` — ${errors.slice(0, 2).join(' | ')}` : ''}`);
+  } catch (e) {
+    ok(false, `${where}: the case stopped at "${step}" — ${stopped(e)}`);
+  } finally { await ctx.close(); }
+}
+// A run this session: the drawer hands its rows to History as it ends, the row it held and the set it can't update among
+// them, and the file keeps them with the run (`history-keep`).
+const S5_FILE = { type: 'file-sets', present: ['button', 'tag', 'icon', 'popover'], setUp: true, queued: [],
+  due: { button: { state: 'due', reason: 'definition' }, tag: { state: 'due', reason: 'definition' }, icon: { state: 'current' }, popover: { state: 'due', reason: 'definition' } } };
+const S5_CHECK = { type: 'update-check', previewHash: 'H-5198-S5', missing: [], refused: [{ def: 'popover', reason: '2 sets are named Popover' }], sets: [
+  { def: 'button', hash: 'a', members: 576, update: 24, add: 0, drop: 0, handEdited: 0, noBaseline: 0, blocked: false, upToDate: false },
+  { def: 'tag', hash: 'b', members: 45, update: 12, add: 0, drop: 0, handEdited: 0, noBaseline: 0, blocked: false, upToDate: false }] };
+{
+  const where = '5198-S5 figma light 1280 run';
+  const { ctx, page, errors } = await open({ host: 'figma', theme: 'light', w: 1280, h: 900 });
+  let step = 'the Queue';
+  try {
+    await page.evaluate(() => { window.__s5 = []; window.addEventListener('message', (e) => { const m = e.data?.pluginMessage; if (m?.type === 'history-keep') window.__s5.push(m.run); }); });
+    const parentSaw = () => page.evaluate(() => window.__s5.splice(0));
+    await postMsg(page, { type: 'doc-settings', settings: { panels: false, cover: true, styleGuide: null } });
+    await postMsg(page, S5_FILE);
+    await hooks.click(page.locator('[data-p3="update-file"]'), WAIT);
+    await hooks.need(page, '[data-p3="update-drawer"]', WAIT);
+    await postMsg(page, S5_FILE);
+    await postMsg(page, S5_CHECK);
+    await page.waitForFunction(() => document.querySelector('[data-p3="update-go"]')?.disabled === false, null, WAIT).catch(() => {});
+    await settle(page);
+    step = 'holding Tag';
+    await hooks.click(page.locator('[data-p3="update-due-row"][data-id="tag"] [role="checkbox"]'), WAIT);
+    await settle(page);
+    step = 'the run';
+    await hooks.click(page.locator('[data-p3="update-go"]'), WAIT);
+    await settle(page);
+    await postMsg(page, S5_CHECK);
+    await postMsg(page, { type: 'run-progress', run: 'update', phase: 'work', item: 'button', done: 0, total: 1 });
+    await postMsg(page, { type: 'run-progress', run: 'update', phase: 'finish', item: null, done: 1, total: 1 });
+    await postMsg(page, { type: 'component-update-result', ok: true, headline: '✓ updated 24 in place', summary: 'done', lines: ['done'], sets: 1 });
+    await page.waitForFunction(() => document.querySelector('[data-p3="update-file"]')?.getAttribute('aria-busy') !== 'true', null, WAIT).catch(() => {});
+    await page.waitForFunction(() => window.__s5.length > 0, null, { timeout: 5000 }).catch(() => {});
+    await settle(page);
+    const kept = await parentSaw();
+    step = 'its receipt in History';
+    await hooks.click(page.locator('[data-p3="update-receipt-history"]'), WAIT);
+    await settle(page);
+    const r0 = await s5Read(page);
+    const ww = await page.evaluate(() => new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+    // MUTATION: the drawer never hands the run's rows to History (`activity.attachRows` dropped) → this arm, by name.
+    ok(r0.receipt?.op === 'update' && JSON.stringify(r0.receipt.rows) === JSON.stringify([['Popover', 'Can’t update', 'blocked'], ['Button', 'Updated', 'ok'], ['Tag', 'Held', 'held']]),
+      `${where}: #5198 s5 the run's receipt in History draws its rows in the Queue's groups with how each went, Popover Can't update at the top and Tag Held; Show in History opens it (${JSON.stringify([r0.receipt?.op, r0.receipt?.rows])})`);
+    ok(new RegExp(`^Prism3 · ${ww}, \\d{1,2}:\\d\\d [AP]M · engine \\d+\\.\\d+\\.\\d+$`).test(r0.receipt?.head ?? ''),
+      `${where}: #5198 s5 a run this session heads its receipt with the brand it wrote for, today's date and time, and this engine (${JSON.stringify(r0.receipt?.head)})`);
+    // MUTATION: the run kept before its rows came (`keep('update', …)` at once, `keepLater` dropped) → this arm, by name.
+    ok(kept.length === 1 && kept[0].op === 'update' && kept[0].brand === 'Prism3' && JSON.stringify(kept[0].rows?.map((x) => [x.name, x.tone])) === JSON.stringify([['Popover', 'blocked'], ['Button', 'ok'], ['Tag', 'held']]),
+      `${where}: #5198 s5 the file keeps the run once, with its brand and its rows, Held and Can't update among them (${JSON.stringify(kept.map((x) => [x.op, x.brand, x.rows?.map((y) => [y.name, y.tone])]))})`);
+    ok(errors.length === 0, `${where}: 0 console errors${errors.length ? ` — ${errors.slice(0, 2).join(' | ')}` : ''}`);
+  } catch (e) {
+    ok(false, `${where}: the case stopped at "${step}" — ${stopped(e)}`);
+  } finally { await ctx.close(); }
+}
+// #5439: History draws Set up file with the Queue's Set up file tile (`setup`, drawn in #5381 and approved Q5381.1), so
+// one operation draws one tile in both places; Apply theme keeps Theme's drawing beside it. Read by the drawing each row's
+// tile names (`data-tile`), else a stand-in's chrome glyph (`data-glyph`); the expected names are typed.
+// MUTATION: Set up file back on the page stand-in (`OP_TILE.filesetup` → `{ stand: 'page' }`) → this arm, by name.
+{
+  const where = '5439 figma light 1280';
+  const { ctx, page, errors } = await open({ host: 'figma', theme: 'light', w: 1280, h: 900 });
+  let step = 'the kept runs';
+  try {
+    await postMsg(page, { type: 'history-kept', you: 'Someone', runs: [
+      { op: 'filesetup', kind: 'ok', verdict: '✓ set up the file', at: S5_AT.today, took: null, agent: false, by: 'Someone', summary: 'File set up', lines: ['File set up'], causes: [], steps: [], publish: null, failed: 0, engine: '0.240.0' },
+      { op: 'apply', kind: 'ok', verdict: '✓ applied', at: S5_AT.yesterday, took: null, agent: false, by: 'Someone', summary: 'Theme applied', lines: ['Theme applied'], causes: [], steps: [], publish: null, failed: 0, engine: '0.240.0' }] });
+    await hooks.click(page.locator('[data-p3="update-file"]'), WAIT);
+    await hooks.need(page, '[data-p3="update-drawer"]', WAIT);
+    await hooks.click(page.locator('[data-p3="update-tab-history"]'), WAIT);
+    await settle(page);
+    const tiles = await page.evaluate(() => [...document.querySelectorAll('[data-p3="activity-drawer"] [data-p3="activity-op"]')]
+      .filter((r) => r.querySelector('[data-p3="op-head"]')?.checkVisibility())
+      .map((r) => { const g = r.querySelector('[data-p3="op-head"] > .p3-upd-tile svg'); return [r.dataset.op, g?.dataset.tile ?? null, g?.dataset.glyph ?? null]; }));
+    ok(JSON.stringify(tiles) === JSON.stringify([['filesetup', 'setup', null], ['apply', 'theme', null]]),
+      `${where}: #5439 History's Set up file row draws the Queue's Set up file tile, setup, and Apply theme Theme's (${JSON.stringify(tiles)})`);
+    ok(errors.length === 0, `${where}: 0 console errors${errors.length ? ` — ${errors.slice(0, 2).join(' | ')}` : ''}`);
+  } catch (e) {
+    ok(false, `${where}: the case stopped at "${step}" — ${stopped(e)}`);
+  } finally { await ctx.close(); }
+}
+} // 5198-S5
+// =============================================================================================
+// #5381 — THE TILES FOR THE ROWS SLICE 3 LEFT ON STAND-INS (approved by the owner, Q5198.13)
+// =============================================================================================
+// The plugin, light at 1280 and dark at 380. A file not yet set up, with Theme due and a record holding a color
+// collection, a number one and a string one, and all five style kinds. Each row's tile is read by the drawing it names
+// (`data-tile`), or a stand-in's chrome glyph (`data-glyph`) where no drawing covers the row:
+//   · the Queue's Set up file row draws `setup` (a run this drawer starts copies the Queue's tile; the rows of a run it
+//     did not start, `runRowsOf`'s, are not driven here);
+//   · Variables and styles: a color collection draws `color-collection`, a number one `number-collection` and a string
+//     one `string-collection` (#5381 follow-up, Q5381.3 B); Color, Effect, Grid and Animation styles their own; Text
+//     styles keep the board's T (`letter`); inside a collection, each value draws its own kind's tile, and inside a
+//     style kind each style its kind's;
+//   · Clean up: a stale style draws its kind's tile (text the T), a collection its kind's (color, number, string and
+//     boolean, from the host's lists), and a mode `mode` (#5381 follow-up, Q5381.5, for comparison with the `layers`
+//     stand-in it replaces); a collection's slide-over draws its tile on each variable.
+// INDEPENDENCE (docs/34): every expected tile is a literal typed from the drawing files (`build-5381.mjs` on
+// `claude/5381-glyph-drawings`, `build-5381b.mjs` on `claude/5381-collection-glyph-drawings`) and the fixture, never
+// read from `ROW_TILES` or the code that picks a tile. Further mutations (#5381 follow-up): the string kind dropped from
+// `detailKind` → `5381 … Variables and styles …`; the boolean list ignored → `5381 … Clean up …`; the mode back on
+// `{ stand: 'layers' }` → the same.
+// Mutations, each failing by name: Set up file back on its stand-in (`{ row: 'setup' }` as `{ stand: 'layers' }` in
+// the Queue) → `5381 … Set up file …`; the collection tile back on the old stand-ins (`collectionTile` returning
+// `palette`/`hash` names) → `5381 … Variables and styles …`; a style kind's drawing dropped from `STYLE_TILE` → the
+// same; Clean up's styles back on stand-ins (`cleanTileOf`'s style branch) → `5381 … Clean up …`.
+if (runs('5381')) {
+console.log(`\n#5381 — the tiles for the rows slice 3 left on stand-ins\n${'='.repeat(78)}`);
+const T_DETAIL = {
+  collections: [
+    { name: 'color', total: 288, rows: [{ name: 'pds3/color/surface/raised', status: 'changed', kind: 'c', mode: 'light', others: [], from: '#123456', to: '#654321' }] },
+    { name: 'control', total: 36, rows: [{ name: 'pds3/control/size/md/height', status: 'changed', kind: 'n', mode: 'Default', others: [], from: '16', to: '18' }] },
+    { name: 'labels', total: 4, rows: [{ name: 'pds3/label/close', status: 'added', kind: 's', mode: 'Default', others: [], from: null, to: 'Close' }] }],
+  styles: ['text', 'paint', 'effect', 'grid', 'animation'].map((kind) => ({ kind, total: 3, rows: [{ name: `${kind}/one`, status: 'changed' }] })),
+};
+const T_FILE = { type: 'file-sets', present: [], setUp: false, queued: [] };
+const T_PRUNE = { styles: [{ kind: 'paint', names: ['old/brand'], renamed: [] }, { kind: 'text', names: ['old/body'], renamed: [] }, { kind: 'effect', names: ['old/shadow'], renamed: [] }, { kind: 'grid', names: ['old/columns'], renamed: [] }],
+  variables: [{ collection: 'color', names: ['pds3/color/old/one', 'pds3/color/old/two'] }, { collection: 'size', names: ['pds3/size/old/9'] },
+    { collection: 'fonts', names: ['pds3/font/old/serif'] }, { collection: 'flags', names: ['pds3/flag/old/beta'] }],
+  modes: [{ collection: 'color', names: ['sepia'] }], collections: [], furniture: [], colorCollections: ['color'], stringCollections: ['fonts'], booleanCollections: ['flags'] };
+/** The tile each matching element draws: its drawing's name, or `glyph:<name>` for a stand-in. `id` reads the row's id. */
+const tTiles = (page, sel, id) => page.evaluate(([s, by]) => [...document.querySelectorAll(s)].filter((r) => r.getClientRects().length).map((r) => {
+  const svg = r.querySelector(':scope > .p3-upd-tile > svg');
+  const name = by === 'name' ? r.querySelector('.p3-upd-setname')?.textContent ?? null : r.dataset.id ?? null;
+  return [name, svg ? (svg.dataset.tile ?? `glyph:${svg.dataset.glyph}`) : null];
+}), [sel, id]);
+for (const [theme, w] of [['light', 1280], ['dark', 380]]) {
+  const where = `5381 figma ${theme} ${w}`;
+  const { ctx, page, errors } = await open({ host: 'figma', theme, w, h: w === 380 ? 760 : 900, scale: SHOTS ? 2 : 1 });
+  let step = 'the Queue';
+  try {
+    await postMsg(page, T_FILE);
+    await postMsg(page, { type: 'file-due', seq: 7e6, present: [], due: {}, queued: [], theme: true, themeDetail: T_DETAIL });
+    await hooks.click(page.locator('[data-p3="update-file"]'), WAIT);
+    await hooks.need(page, '[data-p3="update-drawer"]', WAIT);
+    await postMsg(page, T_FILE);
+    await hooks.need(page, '[data-p3="update-row-setup"]', WAIT);
+    await settle(page);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `5381-queue-${theme}-${w}.png`) });
+    const q = await tTiles(page, '[data-p3="update-row-setup"]', 'id');
+    ok(JSON.stringify(q) === JSON.stringify([['setup', 'setup']]),
+      `${where}: #5381 Set up file: the Queue's row draws the setup drawing, not a stand-in (${JSON.stringify(q)})`);
+    step = 'Variables and styles';
+    await hooks.click(page.locator('[data-key="theme-open"]'));
+    await settle(page);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `5381-variables-${theme}-${w}.png`) });
+    const top = await tTiles(page, '[data-p3="update-slide-collection"]', 'name');
+    ok(JSON.stringify(top) === JSON.stringify([['color', 'color-collection'], ['control', 'number-collection'], ['labels', 'string-collection'],
+      ['Text styles', 'glyph:letter'], ['Color styles', 'paint-style'], ['Effect styles', 'effect-style'], ['Grid styles', 'grid-style'], ['Animation styles', 'animation-style']]),
+      `${where}: #5381 Variables and styles: a color, a number and a string collection each draw their own drawing, each style kind its own, Text styles the board's T (${JSON.stringify(top)})`);
+    const inside = [];
+    for (const [key, back] of [['theme-col=color', true], ['theme-col=control', true], ['theme-col=labels', true], ['theme-styles=effect', true], ['theme-styles=text', true]]) {
+      await hooks.click(page.locator(`[data-key="${key}"]`));
+      await settle(page);
+      inside.push([key, await tTiles(page, '[data-p3="update-slide-value"]', 'name')]);
+      if (back) { await hooks.click(page.locator('[data-key="theme-back"]')); await settle(page); }
+    }
+    ok(JSON.stringify(inside) === JSON.stringify([['theme-col=color', [['pds3/color/surface/raised', 'color-collection']]], ['theme-col=control', [['pds3/control/size/md/height', 'number-collection']]],
+      ['theme-col=labels', [['pds3/label/close', 'string-collection']]],
+      ['theme-styles=effect', [['effect/one', 'effect-style']]], ['theme-styles=text', [['text/one', 'glyph:letter']]]]),
+      `${where}: #5381 Variables and styles: inside a collection each value draws its kind's tile, inside a style kind each style its kind's (${JSON.stringify(inside)})`);
+    step = 'Clean up';
+    await page.keyboard.press('Escape');
+    await settle(page);
+    await hooks.click(page.locator('[data-p3="update-tab-clean"]'));
+    await settle(page);
+    await postMsg(page, { type: 'prune-result', ok: true, applied: false, count: 8, summary: 'the paragraph', previewHash: 'h5381', groups: T_PRUNE });
+    await page.waitForFunction(() => document.querySelectorAll('[data-p3="clean-pick"]').length === 9, null, { timeout: 5000 }).catch(() => {});
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `5381-clean-${theme}-${w}.png`) });
+    const cl = await tTiles(page, '.p3-upd-qrow[data-p3^="clean-row-"]', 'id');
+    ok(JSON.stringify(cl) === JSON.stringify([['style=paint/old/brand', 'paint-style'], ['style=text/old/body', 'glyph:letter'], ['style=effect/old/shadow', 'effect-style'],
+      ['style=grid/old/columns', 'grid-style'], ['col=color', 'color-collection'], ['col=size', 'number-collection'], ['col=fonts', 'string-collection'], ['col=flags', 'boolean-collection'],
+      ['mode=color/sepia', 'mode']]),
+      `${where}: #5381 Clean up: a style draws its kind's tile (text the T), a collection its kind's (color, number, string, boolean), and a mode the mode drawing (${JSON.stringify(cl)})`);
+    step = 'Clean up, a collection';
+    await hooks.click(page.locator('[data-key="clean-open=color"]'));
+    await settle(page);
+    const cv = await tTiles(page, '[data-p3="clean-slide-value"]', 'name');
+    ok(JSON.stringify(cv) === JSON.stringify([['pds3/color/old/one', 'color-collection'], ['pds3/color/old/two', 'color-collection']]),
+      `${where}: #5381 Clean up: a color collection's slide-over draws its tile on each stale variable (${JSON.stringify(cv)})`);
+    ok(errors.length === 0, `${where}: 0 console errors${errors.length ? ` — ${errors.slice(0, 2).join(' | ')}` : ''}`);
+  } catch (e) {
+    ok(false, `${where}: the case stopped at "${step}" — ${stopped(e)}`);
+  } finally { await ctx.close(); }
+}
+} // 5381
+// =============================================================================================
 // #4992 S2 — THE RUN, INLINE ON EACH ROW (board B2, owner-approved 2026-12-05); since #5207, THE Q4-RUNNING BOARD
 // =============================================================================================
 // #5207 (the q4-running board, its words approved as drawn, owner, 2026-12-09, #5198): the run draws on the Queue's own
@@ -28815,7 +29437,8 @@ const runRead = (page) => page.evaluate(() => {
       const box = r.querySelector(':scope > [data-p3="update-run-box"]');
       const more = r.querySelector(':scope > [data-p3="update-run-more"]');
       return [r.dataset.p3, r.dataset.id, box ? [box.getAttribute('role'), box.getAttribute('aria-checked'), box.disabled] : null,
-        r.querySelector(':scope > .p3-upd-tile svg')?.dataset.glyph ?? null,
+        // #5198 slice 3: the tile's drawing, by name: a component's or a row's own (`data-tile`), else a stand-in's glyph.
+        (() => { const g = r.querySelector(':scope > .p3-upd-tile svg'); return g?.dataset.tile ?? g?.dataset.glyph ?? null; })(),
         txt(r.querySelector(':scope > .p3-upd-qtext > :is([data-p3="update-run-setline"], [data-p3="update-held-line"], [data-p3="update-blocked-why"])')),
         txt(r.querySelector(':scope > .p3-upd-word')), more ? [more.disabled, more.getAttribute('aria-label')] : null, r.dataset.held ?? null];
     }),
@@ -28871,7 +29494,7 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
       `${where}: before the update's first write no row runs; the head reads "0 of 3 done · m:ss" and "Checking 2 sets before writing", the rows checked out in the Queue's Components group, each Waiting (${JSON.stringify([c0.groups, c0.rows, c0.head, c0.headBar, c0.headLines])})`);
     // #5207 (the q4-running board): the run's rows are the Queue's rows: the checkbox checked and unavailable, the group's
     // tile, the second line the Queue drew, the state on the right, ⋯ unavailable; nothing held or blocked, so no foot line.
-    const shape = (id, line, word) => ['update-run-row', id, ['checkbox', 'true', true], 'diamonds', line, word, [true, `More actions for ${id[0].toUpperCase()}${id.slice(1)}`], null];
+    const shape = (id, line, word) => ['update-run-row', id, ['checkbox', 'true', true], id, line, word, [true, `More actions for ${id[0].toUpperCase()}${id.slice(1)}`], null];
     ok(JSON.stringify(c0.shape) === JSON.stringify([shape('badge', null, 'Waiting'), shape('button', '24 of 576 members change', 'Waiting'), shape('tag', '12 of 45 members change', 'Waiting')])
       && c0.foot === null && c0.otherBars === 0,
       `${where}: the run draws on the Queue's checkbox rows: each box checked and unavailable, its tile and second line as the Queue drew them, Waiting on the right, ⋯ unavailable; no foot line with nothing held (${JSON.stringify([c0.shape, c0.foot, c0.otherBars])})`);
@@ -29015,7 +29638,7 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
     // unchecked and dimmed, "Held · stays for a later update", with no state of its own; the foot counts it beside Stop.
     // MUTATION: the held count dropped from the foot (`runFoot`'s held part) → this arm, by name.
     ok(JSON.stringify(w0.groups) === JSON.stringify(['Theme', 'Components'])
-      && JSON.stringify(w0.shape[0]) === JSON.stringify(['update-run-held', 'theme', ['checkbox', 'false', true], 'swatches', 'Held · stays for a later update', null, null, 'true'])
+      && JSON.stringify(w0.shape[0]) === JSON.stringify(['update-run-held', 'theme', ['checkbox', 'false', true], 'theme', 'Held · stays for a later update', null, null, 'true'])
       && w0.heldOpacity === '0.5' && w0.foot === '1 held' && w0.footRow === true,
       `${where}: a held row stays in its place through the run, unchecked, unavailable and dimmed, "Held · stays for a later update", and the foot reads "1 held" beside Stop (${JSON.stringify([w0.groups, w0.shape[0], w0.heldOpacity, w0.foot, w0.footRow])})`);
     // The host finishes Button and stops at the set boundary; the step's result is still to come.
@@ -29603,13 +30226,7 @@ for (const vh of [900, 420]) {
 // INDEPENDENCE (docs/34): every string, count, width and state is a literal typed from the boards, S1/S2's approved words
 // and the fixture; nothing is read from `UPDATE_COPY` or the stylesheet.
 // Mutations, each failing by name: see the PR (#4992 S3).
-if (runs('4992-S3')) {
-console.log(`\n#4992 S3 — the run in the right rail, and the minimized strip\n${'='.repeat(78)}`);
-const S3_FILE = { type: 'file-sets', present: ['button', 'tag', 'icon', 'focus-ring'], setUp: true, queued: ['badge'],
-  due: { button: { state: 'due', reason: 'definition' }, tag: { state: 'due', reason: 'definition' }, icon: { state: 'current' }, 'focus-ring': { state: 'current' } } };
-const S3_CHECK = { type: 'update-check', previewHash: 'H-4992-S3', missing: [], refused: [], sets: [
-  { def: 'button', hash: 'a', members: 576, update: 24, add: 0, drop: 0, handEdited: 0, noBaseline: 0, blocked: false, upToDate: false },
-  { def: 'tag', hash: 'b', members: 45, update: 12, add: 0, drop: 0, handEdited: 0, noBaseline: 0, blocked: false, upToDate: false }] };
+// The rail and the minimized strip as drawn, read by 4992-S3 and #5190.
 const railRead = (page) => page.evaluate(() => {
   const rail = document.querySelector('[data-p3="update-rail"]');
   const d = document.querySelector('[data-p3="update-drawer"]');
@@ -29645,6 +30262,13 @@ const railRead = (page) => page.evaluate(() => {
     focus: a?.dataset.key ?? a?.getAttribute('data-p3') ?? null, focusInRail: !!(rail && rail.contains(a)),
   };
 });
+if (runs('4992-S3')) {
+console.log(`\n#4992 S3 — the run in the right rail, and the minimized strip\n${'='.repeat(78)}`);
+const S3_FILE = { type: 'file-sets', present: ['button', 'tag', 'icon', 'focus-ring'], setUp: true, queued: ['badge'],
+  due: { button: { state: 'due', reason: 'definition' }, tag: { state: 'due', reason: 'definition' }, icon: { state: 'current' }, 'focus-ring': { state: 'current' } } };
+const S3_CHECK = { type: 'update-check', previewHash: 'H-4992-S3', missing: [], refused: [], sets: [
+  { def: 'button', hash: 'a', members: 576, update: 24, add: 0, drop: 0, handEdited: 0, noBaseline: 0, blocked: false, upToDate: false },
+  { def: 'tag', hash: 'b', members: 45, update: 12, add: 0, drop: 0, handEdited: 0, noBaseline: 0, blocked: false, upToDate: false }] };
 const S3_CLOCK = '\\d+:\\d\\d';
 for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
   const where = `4992-S3 figma ${theme} ${w}`;
@@ -29809,6 +30433,88 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
 }
 } // 4992-S3
 // =============================================================================================
+// #5190 — THE READ AFTER OPEN IN THE RAIL AND THE MINIMIZED STRIP (owner decision, 2026-12-14)
+// =============================================================================================
+// The plugin at 1280 light and 380 light. The host's read after open is posted as `run-progress` readings, as `main.ts`
+// posts them: page 0 (indeterminate), a page count, the full read's answer, page 0 again for the hand-edit pass, and the
+// scan's `finish`. Each state is read as drawn:
+//   · the drawer open: the polite line beside the top bar says "Reading this file…" and the head's sidebar control folds
+//     the drawer into the rail, as during a run: a region named "Updates", focus on Expand, the ring "3 of 60 done" with
+//     "3/60", "Reading this file…" down the rail, and no Stop (the read is not stopped);
+//   · minimized, the strip reads "Reading this file… · page 3 of 60";
+//   · the full read lands and the pass begins: the read is still shown; the ring is a track alone, and the strip reads
+//     "Reading this file…";
+//   · the scan's finish: the rail goes, focus to the Updates button, the polite line is empty, and the strip says the
+//     product's name again.
+// INDEPENDENCE (docs/34): every string and count is a literal typed from the approved words and the readings posted here.
+// Mutations, each failing by name: see the PR (#5190).
+if (runs('5190')) {
+console.log(`\n#5190 — the read after open in the rail and the minimized strip\n${'='.repeat(78)}`);
+const R_FILE = { type: 'file-sets', present: ['button', 'tag'], setUp: true, queued: [], due: { button: { state: 'current' }, tag: { state: 'current' } } };
+const polite = (page) => page.evaluate(() => document.querySelector('[data-p3="status-live"]')?.textContent ?? null);
+for (const [theme, w] of [['light', 1280], ['light', 380]]) {
+  const where = `5190 figma ${theme} ${w}`;
+  const { ctx, page, errors } = await open({ host: 'figma', theme, w, h: w === 380 ? 760 : 900 });
+  let step = 'the read after open';
+  try {
+    await postMsg(page, { type: 'run-progress', run: 'read', phase: 'work', item: null, done: 0, total: 60 });
+    await postMsg(page, { type: 'run-progress', run: 'read', phase: 'work', item: null, done: 3, total: 60 });
+    await hooks.click(page.locator('[data-p3="update-file"]'), WAIT);
+    await hooks.need(page, '[data-p3="update-drawer"]', WAIT);
+    await settle(page);
+    const s0 = await polite(page);
+    ok(s0 === 'Reading this file…', `${where}: the polite line beside the top bar says "Reading this file…" while the read goes (${JSON.stringify(s0)})`);
+    step = 'the head minimizes the read';
+    await page.locator('[data-p3="update-collapse"]').focus();
+    await page.keyboard.press('Enter');
+    await settle(page);
+    const c0 = await railRead(page);
+    // MUTATION: the head's control closes the drawer outright during the read (`openRead()` dropped from its onclick) → this arm, by name.
+    ok(c0.rail && !c0.drawer && c0.name === 'Updates' && c0.focus === 'expand' && JSON.stringify(c0.expand) === '["Show updates","false","expand"]',
+      `${where}: during the read the head's sidebar control folds the drawer into the rail, a region named "Updates", focus on Expand (${JSON.stringify([c0.rail, c0.drawer, c0.name, c0.focus, c0.expand])})`);
+    // MUTATION: the rail never drawn for the read (`paintRail(r, null, rv)` dropped) → the arm above and this one, by name.
+    ok(JSON.stringify(c0.ring) === '["img","3 of 60 done","3/60","5 100"]' && c0.now === 'Reading this file…' && c0.nowTitle === 'Reading this file…' && c0.stop === null,
+      `${where}: the rail shows the read: the ring "3 of 60 done", "3/60", "Reading this file…" down the rail, and no Stop (${JSON.stringify([c0.ring, c0.now, c0.nowTitle, c0.stop])})`);
+    step = 'minimized';
+    await postMsg(page, { type: 'ui-minimized', minimized: true });
+    await page.waitForFunction(() => !document.querySelector('[data-p3="agent-strip"]')?.hidden, null, WAIT).catch(() => {});
+    const m0 = await railRead(page);
+    // MUTATION: the strip's line left to the run alone (`rv` dropped from `stripLine`) → this arm, by name.
+    ok(m0.strip === 'Reading this file… · page 3 of 60', `${where}: minimized, the strip says "Reading this file… · page 3 of 60" (${JSON.stringify(m0.strip)})`);
+    step = 'the hand-edit pass';
+    await postMsg(page, { ...R_FILE, atOpen: true });
+    await postMsg(page, { type: 'run-progress', run: 'read', phase: 'work', item: null, done: 0, total: 60 });
+    await page.waitForFunction(() => document.querySelector('[data-p3="agent-strip-text"]')?.textContent === 'Reading this file…', null, WAIT).catch(() => {});
+    const m1 = await railRead(page);
+    ok(m1.strip === 'Reading this file…', `${where}: the full read lands and the hand-edit pass begins: minimized, the strip still says "Reading this file…", with no page count (${JSON.stringify(m1.strip)})`);
+    await postMsg(page, { type: 'ui-minimized', minimized: false });
+    await page.waitForFunction(() => document.querySelector('[data-p3="agent-strip"]')?.hidden, null, WAIT).catch(() => {});
+    await settle(page);
+    await page.locator('[data-p3="update-expand"]').focus();
+    const p0 = await railRead(page);
+    ok(p0.rail && JSON.stringify(p0.ring) === '["img","Reading this file…","","0 100"]' && p0.now === 'Reading this file…',
+      `${where}: restored during the pass, the read is still in the rail, its ring a track alone (${JSON.stringify([p0.rail, p0.ring, p0.now])})`);
+    step = 'the scan ends';
+    await postMsg(page, { type: 'run-progress', run: 'read', phase: 'finish', item: null, done: 60, total: 60 });
+    await page.waitForFunction(() => !document.querySelector('[data-p3="update-rail"]'), null, WAIT).catch(() => {});
+    await settle(page);
+    const z0 = await railRead(page);
+    const s1 = await polite(page);
+    // MUTATION: the rail kept after the read (`railed = false` dropped at the read's end) → this arm, by name.
+    ok(!z0.rail && !z0.drawer && z0.focus === 'update-file' && z0.frameRight === z0.vw && s1 === '',
+      `${where}: the scan's finish takes the rail away, focus goes to the Updates button, the page gets its full width back, and the polite line is empty (${JSON.stringify([z0.rail, z0.drawer, z0.focus, z0.frameRight, z0.vw, s1])})`);
+    await postMsg(page, { type: 'ui-minimized', minimized: true });
+    await page.waitForFunction(() => !document.querySelector('[data-p3="agent-strip"]')?.hidden, null, WAIT).catch(() => {});
+    const z1 = await railRead(page);
+    ok(z1.strip === 'Prism3', `${where}: minimized after the scan, the strip says the product's name again (${JSON.stringify(z1.strip)})`);
+    await postMsg(page, { type: 'ui-minimized', minimized: false });
+    ok(errors.length === 0, `${where}: 0 console errors${errors.length ? ` — ${errors.slice(0, 2).join(' | ')}` : ''}`);
+  } catch (e) {
+    ok(false, `${where}: the case stopped at "${step}" — ${stopped(e)}`);
+  } finally { await ctx.close(); }
+}
+} // 5190
+// =============================================================================================
 // #4992 S4 — THE DONE RECEIPT, HISTORY, AND NO BAR AT THE FOOT (boards B4 and B12), with #5008, #5011, #5016, #4987
 // =============================================================================================
 // The plugin at 1280 (light and dark) and 380, and the web once. EXPECTED: literals typed here from the fixture and the PR's
@@ -29830,6 +30536,225 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
 //   · B12 for History: a result that lands outside a run while History is not shown puts the dot on the button; an
 //     opening with nothing else to show opens on History, and showing it clears the dot.
 //   · The read after open heads the Queue while it goes, and the polite line beside the top bar says it.
+// #4465: NO SCRIPT SCROLL INSIDE A FRAME CALLBACK. Every fingerprinted stall on #4465 (merge-queue, PR and stall-stress
+// runs, 2026-12-08 to -13) is the renderer's main thread in an untimed `WaitForCommitCompletion`, entered from the
+// `Element.scrollTo` binding, called from a requestAnimationFrame callback: the eased reveal's per-frame step. The
+// studio now times a glide in the frame callback and scrolls on the task after it (`ui/next-task.ts`), and so do the
+// other frame callbacks that scrolled. This section holds that rule as measured, not as written: before boot it marks
+// every requestAnimationFrame and ResizeObserver callback, and counts each script scroll (`scrollTo`, `scrollBy`,
+// `scrollIntoView`, the `scrollTop` and `scrollLeft` setters, and a `focus()` not told `preventScroll`, which scrolls a
+// control into view by the same path) made inside one. Then it drives the scrolls the studio makes from a frame: the
+// eased reveal (a Border step on Surfaces & fills), a jump link's glide (QA-B17), smoke arm 39's own path (Type's
+// italic chips), a slider drag under reduced motion (its write's reveal is one instant scroll, in the edit), a token
+// link onto the token menu's target row, and the arrow keys on Export's artifact tabs and option segments (focus
+// follows the selection after the redraw), and requires that each drive scrolled and none scrolled in a frame.
+//
+// MUTATIONS, each by name: the glide's `el.scrollTo` back inside the frame callback (`follow-edit.ts`, `step`) →
+// `#4465: the eased reveal …` and `#4465: a jump link's glide …`; `perFrame` (`lever-kit.ts`) on plain
+// requestAnimationFrame → `#4465: a slider drag …`; the target row's scroll (`frame.ts`) on it → `#4465: a token link
+// …`; `bar.ts`'s two focus calls on it → `#4465: an arrow key on Export's artifact tabs …` and `… an Export option
+// segment …`.
+if (runs('4465')) {
+console.log(`\n#4465 — no script scroll inside a frame callback\n${'='.repeat(78)}`);
+{
+  const where = '4465 web light 1280';
+  const prep = (page) => page.addInitScript(() => {
+    let depth = 0;
+    const tally = { all: 0, inFrame: 0, said: [] };
+    window.__p3FrameScrolls = tally;
+    const inFrame = (fn) => function (...a) { depth++; try { return fn.apply(this, a); } finally { depth--; } };
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => raf(inFrame(cb));
+    const RO = window.ResizeObserver;
+    window.ResizeObserver = class extends RO { constructor(cb) { super(inFrame(cb)); } };
+    const note = (what) => { tally.all++; if (depth > 0) { tally.inFrame++; if (tally.said.length < 5) tally.said.push(`${what}: ${(new Error().stack ?? '').split('\n').slice(2, 4).map((l) => l.trim()).join(' < ')}`); } };
+    for (const m of ['scrollTo', 'scrollBy', 'scrollIntoView']) {
+      const f = Element.prototype[m];
+      Element.prototype[m] = function (...a) { note(m); return f.apply(this, a); };
+    }
+    for (const p of ['scrollTop', 'scrollLeft']) {
+      const d = Object.getOwnPropertyDescriptor(Element.prototype, p);
+      Object.defineProperty(Element.prototype, p, { ...d, set(v) { if (this[p] !== v) note(p); d.set.call(this, v); } });
+    }
+    // focus() scrolls an off-screen control into view by the same path, unless it is told not to.
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (...a) { if (!a[0]?.preventScroll) note('focus'); return focus.apply(this, a); };
+  });
+  const { ctx, page, errors } = await open({ host: 'web', theme: 'light', w: 1280, h: 900, prep, liveMotion: true });
+  let step = 'open';
+  try {
+    const tally = () => page.evaluate(() => { const t = window.__p3FrameScrolls; const r = { all: t.all, inFrame: t.inFrame, said: [...t.said] }; t.all = 0; t.inFrame = 0; t.said = []; return r; });
+    const rest = () => page.evaluate(() => new Promise((res) => {
+      const b = document.querySelector('[data-p3="preview-body"]');
+      let last = -1, still = 0;
+      const tick = () => { const y = Math.round(b.scrollTop); still = y === last ? still + 1 : 0; last = y; if (still >= 12) res(y); else requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }));
+    step = 'the eased reveal';
+    await goPlace(page, 'color-fills');
+    await rest();
+    await tally();
+    await hooks.click(page.locator('#p3-lsec-fills-6 [data-p3="fill-pick"]').first());
+    await hooks.click(page.locator('[data-p3="levers-pane"] [data-p3="step-picker-step"][aria-pressed="false"]').first());
+    const revealTop = await rest();
+    const reveal = await tally();
+    ok(revealTop > 0 && reveal.all >= 3 && reveal.inFrame === 0,
+      `#4465: the eased reveal glides the preview (to ${revealTop}, ${reveal.all} scrolls) with no scroll inside a frame callback (${reveal.inFrame}${reveal.said.length ? `: ${reveal.said.join(' | ')}` : ''})`);
+    step = 'a jump link';
+    await page.keyboard.press('Escape');
+    await hooks.click(page.locator('[data-p3="fills-jump-link"]').nth(2));
+    await page.evaluate(() => new Promise((res) => {
+      const p = document.querySelector('[data-p3="levers-pane"]');
+      let last = -1, still = 0;
+      const tick = () => { const y = Math.round(p.scrollTop); still = y === last ? still + 1 : 0; last = y; if (still >= 12) res(y); else requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }));
+    const jump = await tally();
+    ok(jump.all >= 3 && jump.inFrame === 0,
+      `#4465: a jump link's glide scrolls the levers (${jump.all} scrolls) with no scroll inside a frame callback (${jump.inFrame}${jump.said.length ? `: ${jump.said.join(' | ')}` : ''})`);
+    step = "Type's italic chips (smoke arm 39's path)";
+    await goPlace(page, 'type');
+    await openTypeAdvanced(page);   // the italic chips are in Type's advanced settings, as smoke's gotoType opens them
+    await hooks.need(page, '[data-p3="italic-row"][data-group="caption"]');
+    await rest();
+    await tally();
+    for (const chip of ['[data-p3="italic-choice-both"]', '[data-p3="italic-choice-only"]', '[data-p3="italic-choice-upright"]']) {
+      await hooks.click(page.locator(`[data-p3="italic-row"][data-group="caption"] ${chip}`));
+      await rest();
+    }
+    const chips = await tally();
+    ok(chips.all > 0 && chips.inFrame === 0, `#4465: Type's italic chips, smoke arm 39's path, make no scroll inside a frame callback (${chips.all} scrolls, ${chips.inFrame} in a frame${chips.said.length ? `: ${chips.said.join(' | ')}` : ''})`);
+    step = "a slider drag (section 46's path)";
+    await goPlace(page, 'shape');
+    const slider = page.locator('[data-p3="radius-scale-slider"]');
+    await hooks.need(page, '[data-p3="radius-scale-slider"]');
+    await hooks.scrollIntoView(slider);
+    // Under reduced motion the preview's reveal is one instant scroll, made in the edit itself (Q4), so the write
+    // perFrame hands on is where it lands: the preview scrolled away first, so the drag's first write must move it.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => { document.querySelector('[data-p3="preview-body"]').scrollTop = 0; });
+    await rest();
+    await tally();
+    const g = await slider.evaluate((n) => { const r = n.getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width, v: Number(n.value), min: Number(n.min), max: Number(n.max) }; });
+    const at = g.x + ((g.v - g.min) / (g.max - g.min)) * g.w, to = at + (g.x + g.w - at) * 0.75;
+    await page.mouse.move(at, g.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) { await page.mouse.move(at + ((to - at) * i) / 12, g.y); await page.evaluate(() => new Promise((r) => requestAnimationFrame(r))); }
+    await page.mouse.up();
+    await settle(page);
+    const dragged = await tally();
+    const moved = await slider.evaluate((n) => Number(n.value));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    ok(moved > g.v && dragged.all > 0 && dragged.inFrame === 0,
+      `#4465: a slider drag under reduced motion reveals the preview as it writes (softness ${g.v} → ${moved}, ${dragged.all} scrolls) with no scroll inside a frame callback (${dragged.inFrame}${dragged.said.length ? `: ${dragged.said.join(' | ')}` : ''})`);
+    step = "the token menu's target row (section 5095's path)";
+    await goPlace(page, 'color-contrast');
+    await hooks.click(page.locator('[data-p3="contrast-view-pairs"]'));
+    await hooks.click(page.locator('[data-p3="contrast-row"][data-key="text.secondary"]'));
+    await rest();
+    await tally();
+    await hooks.click(page.locator('[data-p3="contrast-link-token"][data-token="text.secondary"]'));
+    const landed = await page.waitForFunction(() => document.activeElement?.getAttribute('data-p3') === 'token-row-target', null, { timeout: 5000 }).then(() => true, () => false);
+    await settle(page);
+    const menu = await tally();
+    ok(landed && menu.all > 0 && menu.inFrame === 0,
+      `#4465: a token link scrolls the token menu to its target row (focused ${landed}, ${menu.all} scrolls) with no scroll inside a frame callback (${menu.inFrame}${menu.said.length ? `: ${menu.said.join(' | ')}` : ''})`);
+    step = "the arrow keys on Export's artifact tabs and option segments";
+    await hooks.click(page.locator('[data-p3="rail-export"]'));
+    await hooks.need(page, '[data-p3="export-page"] [data-p3="export-artifact"]');
+    await settle(page);
+    const onTab = () => page.evaluate(() => document.querySelector('[data-p3="export-artifact"][aria-selected="true"]')?.textContent ?? null);
+    const tab0 = await onTab();
+    await page.locator('[data-p3="export-artifact"][aria-selected="true"]').focus();
+    await tally();
+    await page.keyboard.press('ArrowRight');
+    const tabFocused = await page.waitForFunction((was) => { const a = document.activeElement; return a?.getAttribute('data-p3') === 'export-artifact' && a.getAttribute('aria-selected') === 'true' && a.textContent !== was; }, tab0, { timeout: 5000 }).then(() => true, () => false);
+    await settle(page);
+    const tabs = await tally();
+    ok(tabFocused && tabs.all > 0 && tabs.inFrame === 0,
+      `#4465: an arrow key on Export's artifact tabs moves the selection and its focus (from ${tab0}, focus followed ${tabFocused}, ${tabs.all} scrolls or focuses) with none inside a frame callback (${tabs.inFrame}${tabs.said.length ? `: ${tabs.said.join(' | ')}` : ''})`);
+    // Not every artifact has settings: the first that does, by its tab.
+    for (const t of await page.locator('[data-p3="export-artifact"]').all()) {
+      if (await page.locator('.p3-export-oseg').count()) break;
+      await hooks.click(t);
+      await settle(page);
+    }
+    const seg = await page.evaluate(() => { const b = document.querySelector('.p3-export-oseg [aria-checked="true"]'); return b ? { key: b.closest('.p3-export-oseg').dataset.key, on: b.textContent } : null; });
+    if (seg) {
+      await page.locator(`.p3-export-oseg[data-key="${seg.key}"] [aria-checked="true"]`).focus();
+      await tally();
+      await page.keyboard.press('ArrowRight');
+    }
+    const segFocused = !!seg && await page.waitForFunction(({ key, on }) => { const a = document.activeElement; return !!a?.closest(`.p3-export-oseg[data-key="${key}"]`) && a.getAttribute('aria-checked') === 'true' && a.textContent !== on; }, seg, { timeout: 5000 }).then(() => true, () => false);
+    await settle(page);
+    const segs = await tally();
+    ok(segFocused && segs.all > 0 && segs.inFrame === 0,
+      `#4465: an arrow key on an Export option segment moves the choice and its focus (${JSON.stringify(seg)}, focus followed ${segFocused}, ${segs.all} scrolls or focuses) with none inside a frame callback (${segs.inFrame}${segs.said.length ? `: ${segs.said.join(' | ')}` : ''})`);
+    ok(errors.length === 0, `${where}: 0 console errors${errors.length ? ` — ${errors.slice(0, 2).join(' | ')}` : ''}`);
+  } catch (e) {
+    ok(false, `${where}: the case stopped at "${step}" — ${stopped(e)}`);
+  } finally { await ctx.close(); }
+}
+}
+
+// #5368 (owner decision 2026-12-14, the multi-brand stop-gap): the mode select groups its modes by brand. Each brand's
+// name heads its modes (`<optgroup>`): the file's own brand by its name, an added brand by its slug read as words, and
+// under it every mode keeps its full label ("Brand B Light", owner decision A: a closed select shows only the chosen
+// option's text, so it has to name the brand). A one-brand file shows no heading. Read off the select
+// itself, whether or not the fit shows it, at 1280 and 380; the expected groups are typed here, from the default
+// theme's brand file (`prism3.design.md`: Prism3, and Brand B with light and dark).
+//
+// MUTATION: the select drawn flat again (`modeGroups` ignored in `shell/preview.ts`) → `#5368 … groups its modes by
+// brand`, by name, at both widths.
+if (runs('5368')) {
+console.log(`\n#5368 — the mode select groups its modes by brand\n${'='.repeat(78)}`);
+const selectGroups = (page) => page.evaluate(() => {
+  const sel = document.querySelector('[data-p3="mode-select"]');
+  if (!sel) return null;
+  const opt = (o) => [o.value, (o.textContent ?? '').split(' · ')[0]];
+  return { shown: sel.getClientRects().length > 0, groups: [...sel.children].map((c) => (c.tagName === 'OPTGROUP' ? [c.label, [...c.children].map(opt)] : [null, [opt(c)]])) };
+});
+const TWO_BRANDS = [
+  ['Prism3', [['light', 'Light'], ['dark', 'Dark'], ['hc-light', 'HC light (derived)'], ['hc-dark', 'HC dark (derived)']]],
+  ['Brand B', [['brand-b-light', 'Brand B Light'], ['brand-b-dark', 'Brand B Dark']]],
+];
+for (const w of [1280, 380]) {
+  const where = `#5368 web light ${w}`;
+  const { ctx, page, errors } = await open({ host: 'web', theme: 'light', w, h: 900 });
+  let step = 'the default theme';
+  try {
+    await goPlace(page, 'color-fills');
+    await settleModes(page);
+    const two = await selectGroups(page);
+    ok(JSON.stringify(two?.groups) === JSON.stringify(TWO_BRANDS),
+      `${where}: the mode select groups its modes by brand, Prism3 then Brand B, each mode with its full label (${JSON.stringify(two)})`);
+    if (w === 380) {
+      // At 380 the shell shows one pane; the mode control is the Preview pane's, and there the fit draws the select.
+      step = 'the Preview pane at 380';
+      await hooks.click(page.locator('[data-p3="pane-toggle-preview"]'));
+      await settleModes(page);
+      const narrow = await selectGroups(page);
+      ok(narrow?.shown === true && JSON.stringify(narrow.groups) === JSON.stringify(TWO_BRANDS),
+        `${where}: in the Preview pane the header shows the select, grouped by brand (${JSON.stringify(narrow)})`);
+    }
+    ok(errors.length === 0, `${where}: 0 console errors${errors.length ? ` — ${errors.slice(0, 2).join(' | ')}` : ''}`);
+  } catch (e) {
+    ok(false, `${where}: the case stopped at "${step}" — ${stopped(e)}`);
+  } finally { await ctx.close(); }
+  const one = await open({ host: 'web', theme: 'light', w, h: 900, brand: 'aurora' });
+  try {
+    await goPlace(one.page, 'color-fills');
+    await settleModes(one.page);
+    const got = await selectGroups(one.page);
+    ok(!!got && got.groups.length > 1 && got.groups.every(([g]) => g === null),
+      `${where}: a one-brand theme's mode select shows no brand heading (${JSON.stringify(got)})`);
+    ok(one.errors.length === 0, `${where} aurora: 0 console errors${one.errors.length ? ` — ${one.errors.slice(0, 2).join(' | ')}` : ''}`);
+  } catch (e) {
+    ok(false, `${where}: the one-brand case stopped — ${stopped(e)}`);
+  } finally { await one.ctx.close(); }
+}
+}
+
 if (runs('4992-S4')) {
 console.log(`\n#4992 S4 — the Done receipt, History, and no bar at the foot\n${'='.repeat(78)}`);
 const S4_DOCS = { type: 'doc-settings', settings: { panels: true, cover: true, styleGuide: null } };
@@ -29912,6 +30837,7 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
     ok(JSON.stringify(r0.reading) === '["Reading this file… · page 2 of 5",true]' && r0.status === 'Reading this file…',
       `${where}: the read after open heads the Queue, "Reading this file… · page 2 of 5" with its bar, and the polite line beside the top bar says "Reading this file…" (${JSON.stringify([r0.reading, r0.status])})`);
     await postMsg(page, { ...S4_FILE, atOpen: true });
+    await postMsg(page, { type: 'run-progress', run: 'read', phase: 'finish', item: null, done: 5, total: 5 });
     step = 'the Queue';
     await postMsg(page, S4_DOCS);
     await postMsg(page, S4_FILE);
@@ -30066,8 +30992,17 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
     ok(JSON.stringify(t1) === JSON.stringify([['Stopped after button: 1 of 2 sets updated in place, as asked', true, true]]),
       `${where}: #4987: a step's words longer than the row wrap inside the drawer rather than being clipped (${JSON.stringify(t1)})`);
     step = 'closing after the receipt';
+    // #5198 slice 5 (Q5198.6 A): Show in History opened the run's receipt, so Escape steps back to the list first; a
+    // second Escape closes the drawer. MUTATION: the History branch dropped from `update-file.ts`'s Escape (it closes
+    // from the receipt) → this arm, by name.
     await page.locator('[data-p3="update-tab-history"]').focus();
     await page.keyboard.press('Escape');
+    await settle(page);
+    const b0 = await s4Read(page);
+    ok(b0.open && b0.tab === 'History' && b0.histShown && b0.histRows.every((x) => x[2] === 'false'),
+      `${where}: #5198 s5 Escape from a run's receipt steps back to History's list, the drawer still open (${JSON.stringify([b0.open, b0.tab, b0.histRows])})`);
+    await page.keyboard.press('Escape');
+    await settle(page);
     await hooks.click(page.locator('[data-p3="update-file"]'), WAIT);
     await hooks.need(page, '[data-p3="update-drawer"]', WAIT);
     await settle(page);
@@ -30120,12 +31055,15 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
     await hooks.need(page, '[data-p3="update-drawer"]', WAIT);
     await settle(page);
     const x1 = await s4Read(page);
-    // MUTATION: an opening always on the Queue (`firstTab` → 'queue') → this arm, by name.
-    ok(x1.tab === 'History' && x1.histShown && JSON.stringify(x1.histRows.find((x) => x[0] === 'apply')) === '["apply","bad","true"]' && x1.dot === 'none' && !(x1.btnName ?? '').includes('new failure'),
-      `${where}: opened with nothing else to show, the drawer opens on History, the failure's row expanded; seen, the dot goes (${JSON.stringify([x1.tab, x1.histShown, x1.histRows, x1.dot, x1.btnName])})`);
+    // MUTATION: an opening always on the Queue (`firstTab` → 'queue') → this arm, by name. #5198 slice 5: the new failure is
+    // the newest run, and it opens on its receipt (`expand`), as its row opened before.
+    ok(x1.tab === 'History' && x1.histShown && JSON.stringify(x1.histRows[0]) === '["apply","bad","true"]' && x1.histRows.slice(1).every((x) => x[2] === 'false') && x1.dot === 'none' && !(x1.btnName ?? '').includes('new failure'),
+      `${where}: opened with nothing else to show, the drawer opens on History, on the failure's receipt; seen, the dot goes (${JSON.stringify([x1.tab, x1.histShown, x1.histRows, x1.dot, x1.btnName])})`);
     // ── #5251 (the owner, 2026-12-10): History's dot at the button's top end corner, green for a result nobody has seen ──
     step = 'the dot for a new result';
+    // #5198 slice 5: Escape from the failure's receipt steps back to the list, then closes.
     await page.locator('[data-p3="update-drawer"] [role="tab"][aria-selected="true"]').focus();
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await postMsg(page, { type: 'apply-result', ok: true, headline: '✓ applied', summary: 'the file took the write', lines: ['the file took the write'] });
     await settle(page);
@@ -30174,19 +31112,21 @@ for (const [theme, w] of [['light', 1280], ['light', 380]]) {
     // MUTATION: `seed()` never draws the kept runs (`keptWatchers.add(seed)` dropped) → this arm, by name.
     ok(JSON.stringify(k0.histRows) === JSON.stringify([['update', 'warn', 'false'], ['components', 'ok', 'false']]) && k0.note === null,
       `${where}: #5176 History opens on the file's kept runs, Update file's warning first, then Build set, closed, with no empty note (${JSON.stringify([k0.histRows, k0.note])})`);
+    // #5198 slice 5: each kept run's receipt, opened by its chevron and stepped back from, one after the other.
+    const readKept = (op) => page.evaluate((k) => {
+      const row = document.querySelector(`[data-p3="activity-op"][data-op="${k}"]`);
+      const t = (n) => n?.textContent ?? null;
+      return { by: t(row?.querySelector('[data-p3="op-by"]')), steps: [...(row?.querySelectorAll('[data-p3="op-step-name"]') ?? [])].map(t),
+        cause: t(row?.querySelector('[data-p3="op-cause-what"]')), agent: !row?.querySelector('.p3-op-agent')?.hidden, head: t(row?.querySelector('[data-p3="history-receipt-head"]')) };
+    }, op);
     await hooks.click(page.locator('[data-p3="activity-op"][data-op="update"] [data-p3="op-head"]'), WAIT);
+    await settle(page);
+    const ku = await readKept('update');
+    await hooks.click(page.locator('[data-p3="history-back"]:visible'), WAIT);
     await hooks.click(page.locator('[data-p3="activity-op"][data-op="components"] [data-p3="op-head"]'), WAIT);
     await settle(page);
-    const k1 = await page.evaluate(() => {
-      const row = (op) => document.querySelector(`[data-p3="activity-op"][data-op="${op}"]`);
-      const t = (n) => n?.textContent ?? null;
-      return {
-        updBy: t(row('update')?.querySelector('[data-p3="op-by"]')), updSteps: [...(row('update')?.querySelectorAll('[data-p3="op-step-name"]') ?? [])].map(t),
-        updCause: t(row('update')?.querySelector('[data-p3="op-cause-what"]')),
-        setBy: t(row('components')?.querySelector('[data-p3="op-by"]')), setAgent: !row('components')?.querySelector('.p3-op-agent')?.hidden,
-        setWhen: t(row('components')?.querySelector('.p3-op-when')),
-      };
-    });
+    const kc = await readKept('components');
+    const k1 = { updBy: ku.by, updSteps: ku.steps, updCause: ku.cause, setBy: kc.by, setAgent: kc.agent, setWhen: kc.head };
     // MUTATION: the runner's line not drawn (`if (res.by)` → `if (false)` in `linesOf`) → this arm, by name.
     ok(k1.updBy === 'Run by Ana Lopez' && k1.setBy === 'Run by Ben Okafor',
       `${where}: #5176 each kept run names who ran it, "Run by Ana Lopez" and "Run by Ben Okafor" (${JSON.stringify([k1.updBy, k1.setBy])})`);

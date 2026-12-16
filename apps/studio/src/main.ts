@@ -23,6 +23,7 @@ import { EXAMPLE_DESCRIPTIONS, brandTheme, type BrandInput, hex, oklchToRgb, res
 import { componentSpecsFileNames, loadComponentSpecsExporter } from './state/component-specs-export';
 import { hostCommit, type CheckedSetView, type HostCommit } from './write-adapter';
 import { AGENT_OP, initialHostSession, reduce, topicsFor, brandEffectFor, type HostSession, type OpKey } from './state/host-session';
+import type { PruneHold } from '../../plugin/src/messages';
 import type { HostFonts } from './ui/fonts';
 import { choice, selectField } from './ui/lever-kit';
 import { emToPercentLabel } from './em-percent';
@@ -38,7 +39,7 @@ import type { CollisionsLend } from './shell/collisions';
 import { withEarlier } from './state/collisions';
 import { migratedLine, migrateStoredInput } from './state/legacy-input';
 import type { StatusLend } from './state/status-strip';
-import { agentHeard, heard, startStripRun, stepEnded, stripVerdict, stripView, withReading, withThrottleNote, rowState, elapsed, STRIP_COPY, type StripAgent, type StripRead, type StripRun } from './state/status-strip';
+import { agentHeard, heard, readHeard, startStripRun, stepEnded, stripVerdict, stripView, withReading, withThrottleNote, rowState, elapsed, STRIP_COPY, type StripAgent, type StripRead, type StripRun } from './state/status-strip';
 import type { DocumentationLend } from './shell/documentation';
 import { brandFor, DUE_DEBOUNCE_MS, recheckHolds, startUpdate, statusesOf, STEP_TITLE, stepDone, stepOf, stopUpdate, type RunNow, type StepKey, type UpdateRun } from './state/update-file';
 import { addedAfter, guidesDrawOptions, guidesRunOf, readSaved } from './state/style-guides';
@@ -1154,7 +1155,10 @@ const mountView = (view: RootView): void => {
           // #3326: a cause names its set by def id; the drawer shows the set's name.
           nameOf: (id: string) => entryOf(componentCatalog(), id)?.name ?? id,
           // #533 (Q110 A): a run's end, for the main thread's notice while minimized to the strip.
-          ended: (line: string) => commit.noteRunEnded(line) } : null,
+          ended: (line: string) => commit.noteRunEnded(line),
+          // #5198 slice 5: a receipt's head names the brand, as the brand switcher does, and its rows draw each set's glyph.
+          brand: () => shownName(brandState),
+          compGlyph: (id: string) => entryOf(componentCatalog(), id)?.glyph ?? null } : null,
         // #2909 IA v2 phase 1: Apply Theme and the Figma menu went into Update file, the plugin's one global write.
         updateFile: commit.isFigma ? updateFileLend : null,
         // #2069 (Q116 A): Report a problem, from the Activity drawer, which only the plugin draws. #3524: on the web, from
@@ -1726,11 +1730,11 @@ const barActions: BarActions = {
 
 /** Clean up's Delete (#2909; the bar's prune review until #2998): only its `postPrune(…, true)` deletes, and the main
  *  thread recomputes the plan from a fresh read before it acts. Its preview's Cancel deletes nothing. */
-const deletePrune = (): void => {
+const deletePrune = (hold?: PruneHold): void => {
   if (restoreFailure) return;
   // #3697 R6: the Delete echoes its preview's hash, so the host removes exactly the list the designer read.
   const previewHash = host.prunePreview?.previewHash ?? '';
-  setHost({ pruneBusy: 'delete', prunePreview: null }); hostChanged(); commit.postPrune(posted(), true, previewHash);
+  setHost({ pruneBusy: 'delete', prunePreview: null }); hostChanged(); commit.postPrune(posted(), true, previewHash, hold);
 };
 
 
@@ -2229,12 +2233,12 @@ const documentationLend: DocumentationLend = {
 const panelsRead = () => (liveShown() && host.liveDue && !host.liveDue.error ? host.liveDue : null) ?? (host.fileSets && !host.fileSets.error ? host.fileSets : null);
 /** #3137 Q3137.7 A: count the drawn usage panels, or remove the unedited ones (`panels-clean`). A removal waits while a
  *  write is out or after a failed restore; a count is a read. */
-const panelsClean = (confirm: boolean): void => {
+const panelsClean = (confirm: boolean, hold?: readonly string[]): void => {
   if (!commit.isFigma || host.panelsClean.busy) return;
   if (confirm && (updateRun || restoreFailure)) return;
   setHost({ panelsClean: { ...host.panelsClean, busy: confirm ? 'remove' : 'count' } });
   invalidate('host:update');
-  commit.postPanelsClean(confirm);
+  commit.postPanelsClean(confirm, hold);
 };
 
 // ---- Update file (#2909 IA v2 phase 1) ------------------------------------------------------------------
@@ -2425,7 +2429,7 @@ subscribe('brand', recountDue);
 subscribe('identity', recountDue);
 // ---- the status strip (#3170 part 2, Q3170.1–6 A) -----------------------------------------------------------
 // What the strip says is `state/status-strip.ts`; here are the readings it is fed. The read after open, a page at a time
-// (cleared by the host's full read at open); and Update file's run, from its start to its end (#4859: no result line
+// (cleared by the scan's `finish` reading, #5190: after the hand-edit pass, and after a failed read); and Update file's run, from its start to its end (#4859: no result line
 // after it; the result is Activity's bar row).
 let stripRead: StripRead = null;
 let stripRun: StripRun | null = null;
@@ -2441,7 +2445,7 @@ const stripHears = (m: Parameters<typeof reduce>[1]): void => {
   const agent = agentHeard(stripAgent, m);
   if (agent !== stripAgent) { stripAgent = agent; invalidate('host:run'); }
   if (m.kind === 'run-progress') {
-    if (m.run === 'read') stripRead = { done: m.done, total: m.total };
+    if (m.run === 'read') stripRead = readHeard(m);
     else if (stripRun && ((m.run === 'update' && step === 'update' && updatePhase === 'apply') || (m.run === 'apply-theme' && step === 'theme')))
       stripRun = withReading(stripRun, { run: m.run, phase: m.phase, item: m.item, done: m.done, total: m.total, throttled: m.throttled }, Date.now());
     // #3308: the cover step's update is heard, so the strip does not read it as silent; its count is not the update's.
@@ -2449,7 +2453,6 @@ const stripHears = (m: Parameters<typeof reduce>[1]): void => {
     invalidate('host:run');
     return;
   }
-  if (m.kind === 'file-sets' && m.atOpen && !m.partial && stripRead) { stripRead = null; invalidate('host:run'); return; }
   if (stripRun && (m.kind === 'component-progress' || m.kind === 'style-guide-progress' || m.kind === 'update-check' || m.kind === 'update-check-progress')) { stripRun = heard(stripRun, Date.now(), (m.kind === 'component-progress' || m.kind === 'style-guide-progress') && m.throttled); invalidate('host:run'); }
 };
 /** Q3170.3 A: why every control that writes to the file is off now, or null: after a failed restore (#1989), or while
@@ -2537,7 +2540,7 @@ const updateFileLend: UpdateFileLend = {
   }),
   stopAgent: (id) => commit.postAgentStop(id),
   setUpdatesOff: (def, off, theme) => { if (!commit.isFigma) return; updatesOffTheme = theme; commit.postUpdatesOff(def, off); },
-  panelsClean: (confirm) => panelsClean(confirm),
+  panelsClean: (confirm, hold) => panelsClean(confirm, hold),
   queueSets,
   check: (theme) => commit.requestFileSets(panelBrand(theme)),
   checkSets: (defs, theme) => { setHost({ updateCheck: 'pending', updateProgress: null }); updateChanged(); commit.requestUpdateCheck(defs, panelBrand(theme)); },

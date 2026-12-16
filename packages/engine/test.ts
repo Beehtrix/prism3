@@ -17,7 +17,7 @@ import { radiusScale, ICON_SIZES, ICON_PAIRED, sizeRefPx, componentSizes, contro
 import { codeOnlyText } from './code-only-register';
 import { codeSyntaxFor, shippedPaths } from './code-syntax';
 import { at, deref, pxOf, buildTree, familyOf, aliasFaults, type AliasFault } from './tree';
-import { nearestCut, nearestWeight } from './face-weights';
+import { knownCutsOf, nearestCut, nearestWeight } from './face-weights';
 import { brandTheme, buildDims, RESERVED_ROOTS, BrandInput, inRedTerritory, normalizeDisabledStrategy, normalizeDisabledMin, derivedRungFor, LINE_HEIGHT_KEYS, LETTER_SPACING_KEYS, TRACKING_SHIFT_KEYS, LINE_HEIGHT_LADDER, LETTER_SPACING_LADDER, lineHeightStepKey, letterSpacingStepKey, weightAvailability, defaultTypeMode, type Theme } from './theme';
 import { refLegacyTheme } from './ref-legacy-fixture';
 import { resolveAllModes, overrideGroundRgb, outlineFillFamily, outlineFillRole, engineGrounds, groundDependentsOf, GROUND_INPUT, VEIL_RUNGS, pureExtremeInk } from './modes';
@@ -10667,6 +10667,15 @@ const tBrand = (id: string, ty: any) => brandTheme({ id, primary: { l: 0.5, c: 0
     && JSON.stringify(nearestCut([{ weight: 400, italic: false }, { weight: 600, italic: false }], 500, false)) === JSON.stringify({ weight: 600, italic: false }),
     `#5224 tie: nearestWeight and nearestCut take the heavier of two equally near weights`);
 
+  // #5346: a face marked as shipping no italic (`NO_ITALIC`) reports its weights upright only, so an italic asked of
+  // it draws the nearest upright cut. Clash Display is marked; Inter, unmarked, keeps an italic at every weight.
+  // Mutation: remove Clash Display's mark → this arm fails.
+  const clash = knownCutsOf('Clash Display'), inter = knownCutsOf('Inter');
+  ok(!!clash && clash.length === 6 && clash.every((c) => !c.italic)
+    && JSON.stringify(nearestCut(clash, 600, true)) === JSON.stringify({ weight: 600, italic: false })
+    && !!inter && inter.filter((c) => c.italic).length === 9 && JSON.stringify(knownCutsOf('clash display ')) === JSON.stringify(clash),
+    `#5346 no italic: Clash Display's cuts are its six weights, all upright, and an italic asks for the upright cut (got ${JSON.stringify(clash)})`);
+
   // THE LITERAL: label's `emphasis` (600) on Helvetica (400, 700) moves to 700; with `strong` at 800 no role is 700.
   const lit = tryBrand('w5224-literal', { families: { label: 'Helvetica' }, weightRoles: { strong: 800 } });
   ok(fw(lit, ['label', 'md', 'emphasis']) === 700
@@ -13646,6 +13655,36 @@ arm: {
   for (const s of ['full', 'reduced', 'conventional']) {
     const r = dRoles({ ...seed, disabledStrategy: s, disabledMin: 3 }, 'hc-light')['disabled.text'];
     ok((r?.min ?? 0) >= 4.5, `#290 disabled: high-contrast escalates '${s}' to >=4.5 (got ${r?.min})`);
+  }
+
+  // #5430 (owner A) — THE DISABLED BORDER SAYS WHY IT IS THE STEP IT IS. It is measured on the same floor as disabled text,
+  // so its Figma description names the same ratio and ground; it said only "muted neutral", and nothing in the file told
+  // a designer why the border sat a step above the lowest one that clears on the page. Read off every committed Figma
+  // color file (the emission a designer gets), each mode, the page and the inverse band, against the text row's own
+  // claim — and one row typed out in full, so a claim dropped from both reads as a failure, not as agreement.
+  {
+    const figmaDir = resolve(HERE, './out/figma');
+    const files = readdirSync(figmaDir).flatMap((b) => (existsSync(resolve(figmaDir, b)) && statSync(resolve(figmaDir, b)).isDirectory()
+      ? readdirSync(resolve(figmaDir, b)).filter((f) => /^color\.[a-z-]+\.json$/.test(f)).map((f) => `${b}/${f}`) : []));
+    const bad: string[] = [];
+    let rows = 0, typed = '';
+    for (const f of files) {
+      const vars = (JSON.parse(readFileSync(resolve(figmaDir, f), 'utf8')).variables ?? []) as { name: string; description?: string }[];
+      for (const band of ['', 'inverse/']) {
+        const at = (k: string) => vars.find((v) => new RegExp(`/color/${band}disabled/${k}$`).test(v.name));
+        const text = at('text'), border = at('border');
+        if (!text || !border) continue;
+        rows++;
+        const claim = /, (\d+(?:\.\d+)?:1 on \S+)$/.exec(text.description ?? '')?.[1];
+        if (!claim || border.description !== `Disabled control border — muted neutral, ${claim}`)
+          bad.push(`${f} ${band || 'page'}: text "${text.description}", border "${border.description}"`);
+        if (f === 'prism3/color.light.json' && band === '') typed = border.description ?? '';
+      }
+    }
+    ok(rows >= 20 && bad.length === 0,
+      `#5430 disabled: every disabled/border Figma description names the ratio and ground disabled/text does, page and inverse band (${rows} row pair(s); ${bad.slice(0, 2).join('; ') || 'all agree'})`);
+    ok(typed === 'Disabled control border — muted neutral, 3:1 on background/secondary',
+      `#5430 disabled: prism3 light's disabled/border reads "Disabled control border — muted neutral, 3:1 on background/secondary" (got "${typed}")`);
   }
 
   // THE DISABLED EDGE FOLLOWS THE LEVERS (#2750; owner decision lettered A, text = option B, 2026-11-18). `disabled.border` (and its inverse
@@ -19911,7 +19950,9 @@ arm: {
       for (const id of FIELDS) {
         const outline = figmaAnatomySet(def(id));
         const under = figmaAnatomySet(applyFieldStyle(def(id), 'underline'));
-        if (under.length !== 84 || outline.length !== 84) bad.count.push(`${id}: ${outline.length} outline, ${under.length} underline`);
+        // Textarea's 84 × its four `footer` values since #5424: a Figma axis of its own, not one Field style adds.
+        const members = id === 'textarea' ? 336 : 84;
+        if (under.length !== members || outline.length !== members) bad.count.push(`${id}: ${outline.length} outline, ${under.length} underline`);
         for (const p of under) {
           const st = String(p.coord.state), status = String(p.coord.status), at = `${id}@${p.size}/${status}/${st}`;
           const c = find(p.root, 'control');
@@ -19939,7 +19980,7 @@ arm: {
           if (FOCUS.includes(st) && find(p.root, 'focusRing')?.absoluteInset !== 'focus/ring/offset') bad.ring.push(`${at}: ${find(p.root, 'focusRing')?.absoluteInset}`);
         }
       }
-      ok(bad.count.length === 0, `#2695 Q14: each field keeps its 84 members under underline, no variant axis added (${bad.count.join('; ') || 'ok'})`);
+      ok(bad.count.length === 0, `#2695 Q14: each field keeps its members under underline (84, Textarea's 336), no variant axis added (${bad.count.join('; ') || 'ok'})`);
       ok(bad.line.length === 0, `#2695 Q2/Q3: the bottom line is 1px (border-width/hairline), and 2px (border-width/thick) at every focus-visible state (${bad.line.slice(0, 3).join('; ') || 'ok'})`);
       ok(bad.sides.length === 0, `#2695 Q2: top, end and start bind border-width/none, and no scalar weight is bound (${bad.sides.slice(0, 3).join('; ') || 'ok'})`);
       ok(bad.pad.length === 0, `#2695 Q5: the inline padding is space/0 on both sides (${bad.pad.slice(0, 3).join('; ') || 'ok'})`);
@@ -21055,8 +21096,10 @@ arm: {
       // (2) the three fields, at each size: the nested label follows, the input type scales, the geometry moves.
       for (const def of [textField, select, textarea]) {
         for (const size of SIZES) {
-          const empty = figmaAnatomyPlan(def, size, { status: 'default', state: 'focus-visible' } as never).root;
-          const filled = figmaAnatomyPlan(def, size, { status: 'default', state: 'filled' } as never).root;
+          // Textarea's message is drawn at `footer=message` (#5424); the other two fields carry no footer axis.
+          const foot = def === textarea ? { footer: 'message' } : {};
+          const empty = figmaAnatomyPlan(def, size, { status: 'default', state: 'focus-visible', ...foot } as never).root;
+          const filled = figmaAnatomyPlan(def, size, { status: 'default', state: 'filled', ...foot } as never).root;
           const label = findIn(empty, 'label');
           const ctl = findIn(empty, 'control');
           const bad: string[] = [];
@@ -21082,9 +21125,11 @@ arm: {
         // in-place update (#2265) lands every member of a set built before #2266 (they were all the medium field).
         // Kept by owner decision Q221 B as the named exception to #2501's smallest-to-largest. 72 until #2318's
         // `focus-visible-filled` column (size 3 × status 4 × state 7; 28 per size).
+        // Textarea's × its four `footer` values since #5424: 336, 112 per size.
         const set = figmaAnatomySet(def, { swapTarget: 'placeholder' });
-        ok(set.length === 84 && set[0].size === 'medium' && SIZES.every((sz) => set.filter((p) => p.size === sz).length === 28),
-          `#2266 ${def.id}: the set is 84 members, 28 per size, led by size=medium (got ${set.length}, first ${String(set[0]?.size)})`);
+        const k = def === textarea ? 4 : 1;
+        ok(set.length === 84 * k && set[0].size === 'medium' && SIZES.every((sz) => set.filter((p) => p.size === sz).length === 28 * k),
+          `#2266 ${def.id}: the set is ${84 * k} members, ${28 * k} per size, led by size=medium (got ${set.length}, first ${String(set[0]?.size)})`);
       }
 
       // (2b) #2318 (owner decision Q157, 2026-10-09): THE FOCUSED FIELD THAT HOLDS A VALUE, `state=focus-visible-filled`,
@@ -21122,7 +21167,8 @@ arm: {
           }
           const set = figmaAnatomySet(def, { swapTarget: 'placeholder' });
           const added = set.filter((p) => planComponentName(p).includes('state=focus-visible-filled'));
-          ok(bad.length === 0 && seen === 12 && added.length === 12,
+          // Textarea's 12 × its four `footer` values since #5424.
+          ok(bad.length === 0 && seen === 12 && added.length === (def === textarea ? 48 : 12),
             `#2318 ${def.id}: the focused field that holds a value shows the value in text.primary, no placeholder, no ring and the 2px focus edge in the focus (or status) color, ${def === textField ? 'with the caret immediately after the value' : 'with no caret'}, in all 12 new members (${added.length} built${bad.length ? `; WRONG: ${bad.slice(0, 4).join(' | ')}` : ''})`);
         }
       }
@@ -22575,27 +22621,29 @@ arm: {
       const taParts = textarea.anatomy!.parts;
       const withTa = (over: Record<string, unknown>) => ({ ...textarea, anatomy: { ...textarea.anatomy!, parts: { ...taParts, ...over } } }) as ComponentDef;
       const findIn = (n: AnatomyPlan['root'], name: string): AnatomyPlan['root'] | undefined => n.name === name ? n : n.children.map((c) => findIn(c, name)).find(Boolean);
-      const root = figmaAnatomySet(textarea, {})[0].root;
+      // #5424: the member that draws both, `footer=both`; the footer row carries the stack gap above it.
+      const root = figmaAnatomySet(textarea, {}).find((p) => p.coord.footer === 'both')!.root;
+      const ft = findIn(root, 'footer');
       const cc = findIn(root, 'counterCell');
       const mc = findIn(root, 'messageCell');
-      // #1751: the MESSAGE cell grows now, and the counter cell hugs its caption at the row's end.
-      ok(mc?.layoutGrow === 1 && cc?.layoutGrow === undefined && findIn(root, 'messageRow')?.layoutGrow === undefined && cc?.bound.paddingTop === 'space/100' && mc?.bound.paddingTop === 'space/100'
-        && cc?.bound.paddingBottom === undefined && mc?.bound.paddingBottom === undefined,
-        `textarea grow/paddingTop: the message cell grows (layoutGrow ${String(mc?.layoutGrow)}), the counter cell (${String(cc?.layoutGrow)}) and the row do not, and both cells bind the stack gap ABOVE only (top ${String(cc?.bound.paddingTop)}/${String(mc?.bound.paddingTop)}, bottom ${String(cc?.bound.paddingBottom)}/${String(mc?.bound.paddingBottom)})`);
+      ok(mc?.layoutGrow === 1 && cc?.layoutGrow === undefined && ft?.bound.paddingTop === 'space/100' && ft?.bound.paddingBottom === undefined
+        && cc?.bound.paddingTop === undefined && mc?.bound.paddingTop === undefined,
+        `textarea grow/paddingTop: at footer=both the message cell grows (layoutGrow ${String(mc?.layoutGrow)}), the counter cell does not (${String(cc?.layoutGrow)}), and the footer binds the stack gap ABOVE only (top ${String(ft?.bound.paddingTop)}, bottom ${String(ft?.bound.paddingBottom)}); neither cell pads (${String(mc?.bound.paddingTop)}/${String(cc?.bound.paddingTop)})`);
       const refuses = (d: ComponentDef, ...res: RegExp[]) => validateComponentDef(d).errors.some((e) => res.every((r) => r.test(e)));
       ok(refuses(withTa({ counter: { ...taParts.counter, grow: true } }), /declares 'grow'/, /only a 'box'/),
         "'grow' on a NON-box part is refused BY NAME");
-      // The row is unbounded only when it neither stretches nor fills: since #2292 the root is built at 320, so a
-      // row left at `sizing.x: 'fill'` stays bounded through `body` without its crossAxisFill. Hug it as well.
-      ok(refuses(withTa({ messageRow: { ...taParts.messageRow, crossAxisFill: undefined, layout: { ...taParts.messageRow.layout!, sizing: { ...taParts.messageRow.layout!.sizing, x: 'hug' } } } }), /declares 'grow'/, /does not bound its main axis/),
-        "'grow' under a row that is neither floored, fixed nor stretched across a column is refused BY NAME — the #989 silent no-op; a HUGGING messageRow with no crossAxisFill fires it, so the row's fill is load-bearing");
+      // The #989 silent no-op: the footer HUGGING, with no crossAxisFill, around the growing message cell.
+      ok(refuses(withTa({
+        footer: { ...taParts.footer, crossAxisFill: undefined, layout: { ...taParts.footer.layout!, sizing: { x: 'hug', y: 'hug' } } },
+      }), /declares 'grow'/, /does not bound its main axis/),
+        "'grow' under a row that is neither floored, fixed nor stretched across a column is refused BY NAME — the #989 silent no-op; a HUGGING row with no crossAxisFill fires it, so a row's fill is load-bearing");
       ok(refuses(withTa({ container: { ...taParts.container, grow: true } }), /anatomy ROOT and declares 'grow'/),
         "'grow' on the anatomy root is refused BY NAME");
       ok(refuses(withTa({ counter: { ...taParts.counter, paddingTop: 'root-gap' } }), /declares 'paddingTop'/, /only a 'box'/),
         "'paddingTop' on a NON-box part is refused BY NAME");
-      ok(refuses(withTa({ messageCell: { ...taParts.messageCell, layout: undefined } }), /declares 'paddingTop'/, /binds no 'layout'/),
+      ok(refuses(withTa({ footer: { ...taParts.footer, layout: undefined } }), /declares 'paddingTop'/, /binds no 'layout'/),
         "'paddingTop' on a box with no layout is refused BY NAME");
-      ok(refuses(withTa({ messageCell: { ...taParts.messageCell, padding: { block: 'pad-y', inlineLabel: 'pad-x' } } }), /both 'padding' and 'paddingTop'/),
+      ok(refuses(withTa({ footer: { ...taParts.footer, padding: { block: 'pad-y', inlineLabel: 'pad-x' } } }), /both 'padding' and 'paddingTop'/),
         "'paddingTop' beside 'padding' is refused BY NAME");
     }
 
@@ -22830,7 +22878,8 @@ arm: {
     //     `showMessage` boolean (Code input #2789, Search #2912, Slider #3554 Q-CC6) must join this list, and so take the same
     //     default. The expected `false` is the owner's answer, not a value read off any def (docs/34).
     {
-      const MESSAGE_OFF_FAMILY = ['card-number-field', 'code-input', 'counter', 'password-field', 'search-field', 'select', 'slider', 'text-field', 'textarea'];
+      // Textarea left the list with #5424: its message is a `footer` value, not a switch, held off by default below.
+      const MESSAGE_OFF_FAMILY = ['card-number-field', 'code-input', 'counter', 'password-field', 'search-field', 'select', 'slider', 'text-field'];
       const withMsg = componentDefs.filter((d) => d.figmaProperties?.booleans?.showMessage).map((d) => d.id).sort();
       ok(JSON.stringify(withMsg) === JSON.stringify(MESSAGE_OFF_FAMILY),
         `#2926 the defs with a showMessage boolean are exactly the message-off family ${JSON.stringify(MESSAGE_OFF_FAMILY)} (got ${JSON.stringify(withMsg)}) — a new one joins the list and takes its default`);
@@ -22850,6 +22899,15 @@ arm: {
       }
       ok(msgBad.length === 0,
         `#2926 every field's message is OFF by default: the boolean, the prop and the built node (visible:false at every member) agree, and no doc says "shown by default"${msgBad.length ? ` — WRONG: ${msgBad.join(' | ')}` : ''}`);
+      // #5424 (owner decision, 2026-12-15): Textarea's message is drawn by its `footer` axis. It is off by default the
+      // same way: the axis leads with `none`, the value every member built before the axis lands on, which draws no
+      // message, and the prop defaults false.
+      const ta = componentDefs.find((x) => x.id === 'textarea')!;
+      const taSet = figmaAnatomySet(ta, { swapTarget: 'placeholder' });
+      const taNone = taSet.filter((p) => p.coord.footer === 'none');
+      ok((ta.variants as Record<string, string[]>).footer?.[0] === 'none' && ta.props.find((x) => x.name === 'showMessage')?.default === false
+        && taNone.length > 0 && taNone.every((p) => !findMsg(p.root)) && !ta.figmaProperties?.booleans?.showMessage,
+        `#2926 textarea's message is OFF by default through its footer (#5424): the axis leads with none (${String((ta.variants as Record<string, string[]>).footer?.[0])}), which draws no message on its ${taNone.length} members, showMessage defaults false, and no message switch remains`);
     }
 
     // (3) the boolean does NOT multiply the set — still status(4) × state(5) = 20 members.
@@ -26043,9 +26101,13 @@ arm: {
       const FLOOR: Record<string, number> = { small: 88, medium: 104, large: 128 };
       const floorBad = at({}).filter((m) => m.root.minWidth !== FLOOR[sizeOf(planComponentName(m))]).map((m) => `${planComponentName(m)}: ${m.root.minWidth}`);
       ok(floorBad.length === 0, `#4353 decision 3 min width toggle-button: on ref-legacy at the default multiplier every member floors at Button's 88/104/128, the 104px medium floor (${floorBad.slice(0, 2).join(' | ') || 'all 120'})`);
+      // #5388 (owner decision A, 2026-12-14): only the outline appearance draws an edge in both selections, so only its 30
+      // leading members pin; the text appearance keeps its icon beside the label, selected or not.
       const lead = at({ icons: 'edges' }).filter((m) => planComponentName(m).includes('leading icon=true'));
-      ok(lead.length === 60 && lead.every((m) => m.root.children.some((c) => c.name === 'leadingVisual' && (c as { pin?: { edge?: string } }).pin?.edge === 'MIN')),
-        `#4353 decision 3 icon placement toggle-button: Locked to edges pins the leading icon to the start edge (MIN) on all 60 leading members (${lead.length})`);
+      const pinnedLead = (m: AnatomyPlan) => m.root.children.some((c) => c.name === 'leadingVisual' && (c as { pin?: { edge?: string } }).pin?.edge === 'MIN');
+      const leadOutline = lead.filter((m) => planComponentName(m).includes('appearance=outline,'));
+      ok(lead.length === 60 && leadOutline.length === 30 && leadOutline.every(pinnedLead) && lead.filter((m) => !leadOutline.includes(m)).every((m) => !pinnedLead(m)),
+        `#4353 decision 3 icon placement toggle-button: Locked to edges pins the leading icon to the start edge (MIN) on the 30 outline leading members and on no text one (${lead.length} leading, ${lead.filter(pinnedLead).length} pinned)`);
       const smaller = at({ content: 'smaller' }).filter((m) => sizeOf(planComponentName(m)) === 'medium').map((m) => labelOf(m)?.textStyle);
       ok(smaller.length === 40 && smaller.every((t) => t === 'label/sm/emphasis'),
         `#4353 decision 3 content size toggle-button: One step smaller sets every medium label in label/sm/emphasis (${[...new Set(smaller)].join(', ')})`);
@@ -28901,7 +28963,8 @@ arm: {
       const WANT_CARET = 'ABSOLUTE MIN/MIN where it sat in the flow, the placeholder at rest';
       for (const id of ['text-field', 'textarea']) {
         const plans = figmaAnatomySet(componentDefs.find((d) => d.id === id)!, { swapTarget: 'placeholder' });
-        const pick = (state: string) => plans.find((q) => q.size === 'medium' && q.coord.state === state && Object.entries(q.coord).every(([k, v]) => k === 'state' || k === 'size' || v === 'default'))!;
+        // Every other coordinate at its default: `default`, and Textarea's `footer` at `none` (#5424).
+        const pick = (state: string) => plans.find((q) => q.size === 'medium' && q.coord.state === state && Object.entries(q.coord).every(([k, v]) => k === 'state' || k === 'size' || v === 'default' || (k === 'footer' && v === 'none')))!;
         const focus = pick('focus-visible'), rest = pick('rest');
         const both = [rest, focus];
         // main's plan: the caret back in the flow, the reference position.
@@ -31228,7 +31291,9 @@ arm: {
       // on the SHIPPED payloads against the budget the test passed in: `js.length`, never the packer's `bytes`.
       {
         // The medium column only since #2266 (the set is 72 across three sizes): the 24 members this arm was sized on.
-        const taPlans = figmaAnatomySet(componentDefs.find((d) => d.id === 'textarea')!, { swapTarget: 'placeholder' }).filter((p) => p.size === 'medium');
+        // At `footer=both` since #5424: the members that draw the message and the counter, as every member built both
+        // (hidden) before the footer axis, so the payloads this arm was sized on.
+        const taPlans = figmaAnatomySet(componentDefs.find((d) => d.id === 'textarea')!, { swapTarget: 'placeholder' }).filter((p) => p.size === 'medium' && p.coord.footer === 'both');
         const taNames = JSON.stringify(taPlans.map(planComponentName));
         const over: string[] = [];
         const lost: number[] = [];
@@ -31815,7 +31880,7 @@ arm: {
         const FLOORS = new Map<ComponentDef, RegExp[]>([
           // #2292: each field's ROOT is built 320 wide (FIXED across) on both hosts, and the bordered control FILLS
           // it — FIXED along its row with the column's STRETCH (textarea's through `body`, which stretches too).
-          [textarea, [/\/messageRow HORIZONTAL p:FIXED c:AUTO align:STRETCH /, /\/messageCell VERTICAL p:AUTO c:FIXED align:INHERIT grow:1 /, /\/message undefined p:FIXED .*align:STRETCH /, /\/label undefined p:FIXED .*align:STRETCH /,
+          [textarea, [/\/body\/footer HORIZONTAL p:FIXED c:AUTO align:STRETCH /, /\/footer\/messageCell VERTICAL p:AUTO c:FIXED align:INHERIT grow:1 /, /\/message undefined p:FIXED .*align:STRETCH /, /\/label undefined p:FIXED .*align:STRETCH /,
             new RegExp(`^/[^/]+/[^/]+ VERTICAL p:AUTO c:FIXED .* w:${BUILD_W}$`), /\/body VERTICAL p:AUTO c:FIXED align:STRETCH /, /\/body\/control HORIZONTAL p:FIXED c:AUTO align:STRETCH /]],
           [checkboxGroup, [/\/row1 undefined p:FIXED .*align:STRETCH /, /\/label undefined p:FIXED .*align:STRETCH /]],
           // radio-group is checkbox-group's twin (#1475), so its row and label stretch the same way (#1757 re-review).
@@ -32446,7 +32511,8 @@ arm: {
             if (!fd) { wrong.push(`${id}: no def`); continue; }
             const members = figmaAnatomySet(fd, { swapTarget: 'placeholder' }).filter((p) => {
               const c = p.coord as Record<string, string>;
-              return focusStates.includes(c.state) && Object.entries(coord).every(([k, v]) => c[k] === v);
+              // Textarea at `footer=none` (#5424): the edge is the control's, the same at every footer value.
+              return focusStates.includes(c.state) && Object.entries(coord).every(([k, v]) => c[k] === v) && (c.footer ?? 'none') === 'none';
             });
             // The cell carries the code input's two statuses since Q-CC1 A (#3554); the Counter has no status axis.
             const statuses = id === 'counter' ? ['default'] : id === 'code-input-cell' ? ['default', 'error'] : Object.keys(ROLE);
@@ -36450,7 +36516,10 @@ arm: {
 // paste: raise the literal in the PR that grows it, and say what grew, so the next lane reads the cost.
 {
   const SLACK = 150; // smaller than the smallest part the trim removed (the not-found stop, 239 B)
-  const PIN = { first: 27_838, middle: 29_119, last: 32_492 } as const; // measured 2026-12-07, typed by hand
+  // LAST raised to 32,716 by #5388 (owner decision B, 2026-12-15): every chunk now ships `PIN_AT` and the cohort key's
+  // `pinned=` segment, 96 B (19 + 77). Main measured slider's last chunk at 32,620 B, inside the old slack; this PR's 96 B
+  // took it past.
+  const PIN = { first: 27_838, middle: 29_119, last: 32_716 } as const; // measured 2026-12-07, LAST 2026-12-15, typed by hand
   const worst = { first: { id: '', bytes: 0 }, middle: { id: '', bytes: 0 }, last: { id: '', bytes: 0 } };
   for (const def of componentDefs) {
     for (const c of planSetChunks(figmaAnatomySet(def, { swapTarget: 'placeholder' }), 1)) {
@@ -37929,12 +37998,15 @@ arm: {
   const payloadCellOfFor = (js: string, layout: { rowKeys: string[]; rowLabels: string[]; colKey: string; colVals: string[] }) => {
     const decl = declLine(js, 'FOOTPRINT_VARIES');
     const slotDecl = declLine(js, 'SLOT_KEYS');
+    // #5388: `PIN_AT`, the footprint rule's named exception, is extracted too, for the same reason (null on every def but
+    // a button under "Locked to edges").
+    const pinDecl = declLine(js, 'PIN_AT');
     const src = js.slice(js.indexOf('const cellOf='), js.indexOf('const cells=members.map'));
-    const extracted = src.includes('group:') && src.length > 200 && decl.includes('FOOTPRINT_VARIES=[') && slotDecl.includes('SLOT_KEYS=[');
+    const extracted = src.includes('group:') && src.length > 200 && decl.includes('FOOTPRINT_VARIES=[') && slotDecl.includes('SLOT_KEYS=[') && pinDecl.includes('PIN_AT=');
     return {
-      extracted, chars: src.length, decl: decl.trim(), slotDecl: slotDecl.trim(),
+      extracted, chars: src.length, decl: decl.trim(), slotDecl: slotDecl.trim(), pinDecl: pinDecl.trim(),
       fn: extracted
-        ? (new Function('ROW_KEYS', 'ROW_LABELS', 'COL_KEY', 'COL_VALS', `${decl}${slotDecl}${src}return cellOf;`)(
+        ? (new Function('ROW_KEYS', 'ROW_LABELS', 'COL_KEY', 'COL_VALS', `${decl}${slotDecl}${pinDecl}${src}return cellOf;`)(
           layout.rowKeys, layout.rowLabels, layout.colKey, layout.colVals,
         ) as (name: string) => { row: number; col: number; group: string })
         : null,
@@ -38002,6 +38074,35 @@ arm: {
     const flPayload = payloadCellOfFor(planSetChunks(flPlans)[0].js, flLayout);
     ok(flPayload.extracted && flPayload.decl === 'const FOOTPRINT_VARIES=["emphasis","weight"];' && flLayout.cells.every((c) => flPayload.fn!(c.name).group === c.group),
       `#1611 field-label: the chunk ships the held authoring axes and reaches the byte-identical cohort key from the member name (got '${flPayload.decl}')`);
+  }
+  // #5388 (owner decision B, 2026-12-15): the footprint rule's one named exception. Under "Locked to edges" Button's cohort
+  // key ends `pinned=true` only on a member that HOLDS a pinned icon: filled or outline with a leading or trailing icon
+  // (#5394 review). Every other member, a no-icon filled one included, ends `pinned=false` and is compared with text.
+  // Typed here rather than read from the pin's `at` (docs/34); without "Locked to edges", no key carries the segment, so
+  // every other brand's key is byte-identical. The chunk ships `PIN_AT` and reaches the same key from the member name.
+  // MUTATION: `PIN_AT` shipped as null → `#5388 the chunk`; the segment dropped from `planSetLayout` → `#5388 the cohort key`.
+  {
+    // A hand resolver for `applyButtonLayout` (no brand), as #2350's below: heights 36/44/56, icons 16/20/24, `space.N` = N% of 8px.
+    const refLegacyHeights = (ref: string): number | undefined => {
+      const [head, a, b] = ref.split('.');
+      if (head === 'space') return (Number(a) * 8) / 100;
+      if (head === 'size') return ({ sm: 36, md: 44, lg: 56 } as Record<string, number>)[a];
+      if (head === 'icon') return ({ xs: 16, sm: 20, md: 24 } as Record<string, number>)[b];
+      return undefined;
+    };
+    const edgePlans = figmaAnatomySet(applyButtonLayout(button, { ...DEFAULT_BUTTON_LAYOUT, icons: 'edges' }, refLegacyHeights), { swapTarget: 'placeholder' });
+    const edgeLayout = planSetLayout(edgePlans, 'test');
+    const holds = (name: string) => /appearance=(filled|outline)\b/.test(name) && /(leading|trailing) icon=true/.test(name);
+    const wrong = edgeLayout.cells.filter((c) => !c.group.endsWith(`, pinned=${holds(c.name)}`)).map((c) => `${c.name} → ${c.group}`);
+    const noIcon = edgeLayout.cells.filter((c) => /leading icon=false, trailing icon=false/.test(c.name));
+    ok(edgeLayout.cells.length > 0 && wrong.length === 0 && noIcon.length > 0 && noIcon.every((c) => c.group.endsWith(', pinned=false')),
+      `#5388 the cohort key: under "Locked to edges" only a filled or outline member with an icon ends pinned=true; text, and every member with no icon, ends pinned=false (${wrong.length} of ${edgeLayout.cells.length} wrong${wrong.length ? `; ${wrong[0]}` : ''})`);
+    const plain = planSetLayout(figmaAnatomySet(applyButtonLayout(button, DEFAULT_BUTTON_LAYOUT, refLegacyHeights), { swapTarget: 'placeholder' }), 'test');
+    ok(plain.cells.every((c) => !c.group.includes('pinned=')) && plain.pinAt === undefined,
+      `#5388 the cohort key: under "Attached to label" no key carries pinned= and the layout has no pinAt (${plain.cells.find((c) => c.group.includes('pinned='))?.group ?? 'none'})`);
+    const edgePayload = payloadCellOfFor(planSetChunks(edgePlans)[0].js, edgeLayout);
+    ok(edgePayload.extracted && edgePayload.pinDecl === 'const PIN_AT={"axis":"appearance","values":["filled","outline"],"slots":["leading icon","trailing icon"]};' && edgeLayout.cells.every((c) => edgePayload.fn!(c.name).group === c.group),
+      `#5388 the chunk ships PIN_AT and reaches the byte-identical cohort key from the member name (got '${edgePayload.pinDecl}')`);
   }
 }
 
@@ -43683,26 +43784,45 @@ arm: {
       `#2350 ${def.id}: under "Fill" no flush member is filled at any state (${filledFlush.length} filled, ${hovered} of 48 flush hover/pressed members looked at${filledFlush.length ? `: ${filledFlush.slice(0, 2).join(' | ')}` : ''})`);
     ok(washless.length === 0 && stillInk.length === 0,
       `#2350 ${def.id}: under "Fill" each flush member's default sibling takes color/interactive/${fam}/overlay/{hover,pressed}, and the flush member's label ink is the sibling's (${washless.length + stillInk.length}${washless.length + stillInk.length ? `: ${[...washless, ...stillInk].slice(0, 2).join(' | ')}` : ''})`);
-    // 4. "LOCKED TO EDGES": both pinned icons sit at the edge, and each side reserves the icon and the gap only.
-    //    Comfortable steps (`button-spacing.ts`): small 12 + 16 + 8, medium 12 + 20 + 8, large 16 + 24 + 12, less the
-    //    12/12/16 inset a flush button does not have.
-    const RESERVE: Record<string, number> = { small: 24, medium: 28, large: 36 };
+    // 4. "LOCKED TO EDGES" does not reach a flush button (#5388, owner decision A, 2026-12-14): a flush button is a text
+    //    button, which draws no edge, so its icons stay in flow beside the label and its inline padding stays the flush
+    //    zero step, as under "Attached to label". Before #5388 they were pinned at the edge, reserving the icon and gap.
     const edgeSet = figmaAnatomySet(applyButtonLayout(def, { ...DEFAULT_BUTTON_LAYOUT, icons: 'edges' }, px));
     const pinBad: string[] = [];
-    let pinned = 0;
+    let looked = 0;
     for (const p of edgeSet) {
       const name = planComponentName(p);
       if (axis(name, 'inset') === 'default' || axis(name, 'leading icon') !== 'true' || axis(name, 'trailing icon') !== 'true' || axis(name, 'state') !== 'rest') continue;
-      pinned++;
-      const size = axis(name, 'size');
+      looked++;
       const pinOf = (part: string) => p.root.children.find((c) => c.name === part)?.pin;
       for (const [part, pad] of [['leadingVisual', 'paddingLeft'], ['trailingVisual', 'paddingRight']] as const) {
-        if (pinOf(part)?.inset !== 0) pinBad.push(`${name}: ${part} pinned at ${pinOf(part)?.inset}`);
-        if (p.root.paddingPx?.[pad] !== RESERVE[size]) pinBad.push(`${name}: ${pad} reserves ${p.root.paddingPx?.[pad]}`);
+        if (pinOf(part) !== undefined) pinBad.push(`${name}: ${part} pinned`);
+        if (p.root.paddingPx?.[pad] !== undefined || (p.root as unknown as { bound?: Record<string, string> }).bound?.[pad] === undefined) pinBad.push(`${name}: ${pad} is ${p.root.paddingPx?.[pad]}px, not bound`);
       }
     }
-    ok(pinned === 6 && pinBad.length === 0,
-      `#2350 ${def.id}: under "Locked to edges" both icons of a flush button sit at the edge and reserve the icon and gap only (${pinned} of 6 members${pinBad.length ? `; ${pinBad.slice(0, 2).join(' | ')}` : ''})`);
+    ok(looked === 6 && pinBad.length === 0,
+      `#2350 ${def.id}, #5388: under "Locked to edges" a flush button's icons stay beside the label, its padding bound as authored (${looked} of 6 members${pinBad.length ? `; ${pinBad.slice(0, 2).join(' | ')}` : ''})`);
+    // #5388 (owner decision A, 2026-12-14): "Locked to edges" applies only where the button draws an edge, a fill or a
+    // border. Typed here, not read from the def (docs/34): a text button keeps both icons in flow beside the label, and a
+    // filled or outline one pins its leading icon to the start (MIN) and its trailing icon to the end (MAX). Every rest
+    // member with both icons, at the default inset, in both surfaces and all three sizes.
+    // MUTATION: the edge check dropped from `applyButtonLayout` (every appearance pinned) → `#5388 ${def.id}: a text button`.
+    const EXPECT: Record<string, { lead?: string; trail?: string }> = { filled: { lead: 'MIN', trail: 'MAX' }, outline: { lead: 'MIN', trail: 'MAX' }, text: {} };
+    const placed: Record<string, string[]> = { filled: [], outline: [], text: [] };
+    let seen = 0;
+    for (const p of edgeSet) {
+      const name = planComponentName(p);
+      if (axis(name, 'inset') !== 'default' || axis(name, 'leading icon') !== 'true' || axis(name, 'trailing icon') !== 'true' || axis(name, 'state') !== 'rest') continue;
+      seen++;
+      const ap = axis(name, 'appearance');
+      const pinOf = (part: string) => (p.root.children.find((c) => c.name === part) as { pin?: { edge: string } } | undefined)?.pin?.edge;
+      const want = EXPECT[ap];
+      if (!want || pinOf('leadingVisual') !== want.lead || pinOf('trailingVisual') !== want.trail) (placed[ap] ??= []).push(`${name}: ${pinOf('leadingVisual') ?? 'in flow'} / ${pinOf('trailingVisual') ?? 'in flow'}`);
+    }
+    ok(seen === 18 && placed.text.length === 0,
+      `#5388 ${def.id}: a text button with "Locked to edges" keeps both icons beside the label, never pinned to the edges (${seen} of 18 members looked at${placed.text.length ? `; ${placed.text.slice(0, 2).join(' | ')}` : ''})`);
+    ok(seen === 18 && placed.filled.length === 0 && placed.outline.length === 0,
+      `#5388 ${def.id}: a filled or outline button with "Locked to edges" pins its icons to the start and end edges (${[...placed.filled, ...placed.outline].slice(0, 2).join(' | ') || 'all 12'})`);
   }
   // 5. THE SCHEMA REFUSES A FLUSH THAT WOULD FLUSH NOTHING, OR EVERYTHING, each by name.
   const root = button.anatomy!.root;
@@ -43715,6 +43835,20 @@ arm: {
     '#2350 schema: flushing at the axis\'s default value is refused by name');
   ok(withFlush({ axis: 'inset', value: 'flush', key: 'inset.none' }).some((x) => /binding key 'inset\.none' is not a slot in tokens/.test(x)),
     '#2350 schema: an unbound flush key is refused by name');
+  // #5388: a pin held at some values of an axis names a declared axis and values it holds.
+  {
+    const pinned = applyButtonLayout(button, { ...DEFAULT_BUTTON_LAYOUT, icons: 'edges' }, px);
+    const lv = pinned.anatomy!.parts.leadingVisual;
+    const withAt = (at: { axis: string; values: string[] }) => validateComponentDef({ ...pinned, anatomy: { ...pinned.anatomy!, parts: { ...pinned.anatomy!.parts, leadingVisual: { ...lv, pin: { ...lv.pin!, at } } } } } as ComponentDef).errors;
+    ok(JSON.stringify(lv.pin?.at) === '{"axis":"appearance","values":["filled","outline"]}',
+      `#5388 schema: Button's pinned icon is held at appearance filled and outline only (${JSON.stringify(lv.pin?.at)})`);
+    ok(withAt({ axis: 'tone', values: ['filled'] }).some((x) => /pin 'at' names axis 'tone', which the def does not declare/.test(x)),
+      '#5388 schema: a pin held at an axis the def does not declare is refused by name');
+    ok(withAt({ axis: 'appearance', values: [] }).some((x) => /pin 'at' values \[\] are not a non-empty list/.test(x))
+      && withAt({ axis: 'appearance', values: ['ghost'] }).some((x) => /pin 'at' values \[ghost\] are not a non-empty list of 'appearance' values/.test(x)),
+      '#5388 schema: a pin held at no value, or at a value its axis does not hold, is refused by name');
+    ok(validateComponentDef(pinned).errors.length === 0, `#5388 schema: Button under "Locked to edges" validates (${validateComponentDef(pinned).errors.slice(0, 2).join(' | ')})`);
+  }
   ok(withFlush({ axis: 'inset', value: 'flush', key: 'inset.flush' }).length === 0,
     '#2350 schema: the button\'s own flush validates clean');
   // 6. ICON BUTTONS GET NO FLUSH (the correction to Q143 item 3): no icon-button def declares the axis.
@@ -43773,6 +43907,8 @@ arm: {
   const R = (p: string) => readFileSync(resolve(HERE, '../..', p), 'utf8');
   const engineReadme = R('packages/engine/README.md'), pluginReadme = R('apps/plugin/README.md'), rootReadme = R('README.md');
   const contributing = R('CONTRIBUTING.md'), claudeMd = R('CLAUDE.md'), toolsClaude = R('tools/CLAUDE.md');
+  // #5397 L3: §3's per-gate notes moved to the gate reference, in §3's order, each under its command.
+  const gatesRef = R('docs/gates-reference.md');
   // #4130 (1): a contract size the README states is the baseline's.
   const guaranteedCount = Object.keys(readBaseline().guaranteed).length;
   const statedPaths = engineReadme.match(/pins the (\d+) paths/)?.[1];
@@ -43814,9 +43950,9 @@ arm: {
   const tpSrc = R('apps/tokenpress/test.ts');
   const census = (name: string) => [...(tpSrc.match(new RegExp(`const ${name}: Record<string, number> = \\{([\\s\\S]*?)\\n\\};`))?.[1] ?? '').matchAll(/:\s*(\d+),/g)].reduce((a, m) => a + Number(m[1]), 0);
   const ported = census('EXPECTED'), added = census('ADDED');
-  const tpLine = contributing.slice(contributing.indexOf('npm run test      -w @prism3/tokenpress'), contributing.indexOf('npm run build     -w @prism3/tokenpress'));
+  const tpLine = gatesRef.slice(gatesRef.indexOf('npm run test      -w @prism3/tokenpress'), gatesRef.indexOf('npm run build     -w @prism3/tokenpress'));
   ok(ported > 0 && tpLine.includes(`ported ${ported} assertions`) && (added === 0 || /plus those added since/.test(tpLine)),
-    `#4143 CONTRIBUTING §3: the TokenPress line names the ported ${ported} and, with ${added} added since, says the suite has more`);
+    `#4143 the gate reference: the TokenPress line names the ported ${ported} and, with ${added} added since, says the suite has more`);
   // #4177: two comments that described finished work as pending.
   ok(!/when #731 lands/.test(R('tools/exporter-comparison/gate.ts')), '#4177 exporter gate: the header no longer says "when #731 lands"; #731 landed and its entries were removed');
   ok(!/until #110 hands it up/.test(pluginReadme) && pluginReadme.includes('`seed-info`') && R('apps/plugin/src/main.ts').includes("type: 'seed-info'"),
@@ -43825,14 +43961,23 @@ arm: {
   const hookLive = R('.claude/settings.json').includes('pre-tool-use-restore-autostash.mjs');
   ok(hookLive && !/live only once the owner adds its\s+entry/.test(toolsClaude),
     '#4203 tools/CLAUDE.md: the restore auto-stash hook is described as live, as .claude/settings.json has it');
+  // #5408: since #5399 the hook's detail lives in its own README, which the index points to. The README must say the hook
+  // is live, in so many words, and hold no sentence saying it is not, so a stale "live only once the owner adds its entry"
+  // there fails here as it does in the index. The README is hard-wrapped, so both checks match whitespace (`\s+`), and a
+  // sentence broken across lines is still read (#5423 review). It keys on two phrasings only, "not live" and "live only
+  // once"; another wording ("not yet live") is not caught.
+  const autostashReadme = R('tools/restore-autostash/README.md');
+  const notLive = autostashReadme.match(/[^\n]*(?:\bnot\s+live\b|\blive\s+only\s+once\b)[^\n]*/i)?.[0].replace(/\s+/g, ' ').trim();
+  ok(hookLive && /\bThe\s+hook\s+itself\s+is\s+live\b/.test(autostashReadme) && !notLive,
+    `#4203 tools/restore-autostash/README.md: the restore auto-stash hook is described as live, as .claude/settings.json has it (not-live sentence: ${notLive ?? 'none'})`);
   ok(hookLive && !/nothing stashes it/.test(claudeMd) && /untracked file it overwrites has no recovery/.test(claudeMd),
     '#4203 CLAUDE.md: the checkout warning says tracked work is auto-stashed and an untracked file is not');
-  const localeLine = contributing.slice(contributing.indexOf('npx tsx packages/engine/lint-locale-order.ts'), contributing.indexOf('npx tsx packages/engine/lint-engine-facade.ts'));
+  const localeLine = gatesRef.slice(gatesRef.indexOf('npx tsx packages/engine/lint-locale-order.ts'), gatesRef.indexOf('npx tsx packages/engine/lint-engine-facade.ts'));
   ok(/BEYOND THE ENGINE: TESTS AND TOOLS/.test(R('packages/engine/lint-locale-order.ts')) && !/under packages\/engine\//.test(localeLine) && /a test or a tool/.test(localeLine),
-    '#4203 CONTRIBUTING §3: lint-locale-order is described as covering tests and tools, not only packages/engine/');
-  const studioLine = contributing.slice(contributing.indexOf('npm run test         -w @prism3/studio'), contributing.indexOf('npm run build        -w @prism3/studio'));
+    '#4203 the gate reference: lint-locale-order is described as covering tests and tools, not only packages/engine/');
+  const studioLine = gatesRef.slice(gatesRef.indexOf('npm run test         -w @prism3/studio'), gatesRef.indexOf('npm run build        -w @prism3/studio'));
   ok(JSON.parse(R('apps/studio/package.json')).scripts.test.includes('run-suites') && studioLine.includes('suites.json') && !/the provenance model \(#722\)/.test(studioLine),
-    '#4203 CONTRIBUTING §3: studio `npm run test` is described as the suites.json run, not the provenance test file');
+    '#4203 the gate reference: studio `npm run test` is described as the suites.json run, not the provenance test file');
 }
 
 // ---- #3472: prism3-build-ui says what it can't build, early, with a worked negative that isn't the adherence test's ----
@@ -44533,6 +44678,9 @@ arm: {
     'divider.labeled': { prop: 'label', map: { undefined: 'false' }, reason: 'a divider is labeled by setting `label`; with no label it is the plain rule' },
     // #4110: code has no type prop. With no `src` the chain shows the initials of the required `name`, the first member.
     'avatar.type': { prop: 'src', map: { undefined: 'initials' }, reason: 'with no photo, an avatar shows the initials of its required name; the image and the glyph follow from src and name at run time' },
+    // #5424 (owner decision, 2026-12-15): the footer is the Figma projection of `showMessage` and `showCount`, both off by
+    // default, and with both off nothing shows under the box.
+    'textarea.footer': { prop: 'showMessage', map: { undefined: 'none', false: 'none' }, reason: 'the footer projects showMessage and showCount, both off by default, so nothing shows under the box: none' },
     'breadcrumbs.path': { prop: 'responsive', map: { undefined: 'full', false: 'full', true: 'full' }, reason: 'Breadcrumbs renders the trail by default; `responsive` only swaps in the parent link below 480px' },
   };
   // NO RECORDED EXCEPTIONS (#2752, owner decisions Q1 B and Q2 A, 2026-10-16): every size ladder leads with medium and
@@ -47505,8 +47653,10 @@ arm: {
         bad.push(`${planComponentName(p)}: ${JSON.stringify({ target: label?.nestTarget, variant: label?.nestVariant, member })}`);
       else if (want.state === 'disabled') dimmed++;
     }
-    ok(plans.length === 84 && dimmed === 12 && bad.length === 0,
-      `#2738 ${id} label-dims: the nested FieldLabel is at state=disabled on the 12 disabled members and at state=rest on the other 72, read-only included, and each coordinate resolves to one FieldLabel member (${plans.length} members, ${dimmed} dimmed)${bad.length ? ` — WRONG on ${bad.length}: ${bad.slice(0, 2).join(' | ')}` : ''}`);
+    // Textarea's × its four `footer` values since #5424.
+    const k = id === 'textarea' ? 4 : 1;
+    ok(plans.length === 84 * k && dimmed === 12 * k && bad.length === 0,
+      `#2738 ${id} label-dims: the nested FieldLabel is at state=disabled on the ${12 * k} disabled members and at state=rest on the other ${72 * k}, read-only included, and each coordinate resolves to one FieldLabel member (${plans.length} members, ${dimmed} dimmed)${bad.length ? ` — WRONG on ${bad.length}: ${bad.slice(0, 2).join(' | ')}` : ''}`);
     const limit = codeOnlyText(def.anatomy!.codeOnly).filter((e) => /LABEL's disabled dimming/i.test(e));
     ok(limit.length === 0, `#2738 ${id} codeOnly: no entry records the label's disabled dimming as a projection limit (found ${JSON.stringify(limit)})`);
   }

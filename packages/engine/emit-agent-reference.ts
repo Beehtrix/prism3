@@ -162,13 +162,16 @@ export const WRITES: Record<string, string> = {
   'component-keys': 'Nothing. Reads every local component set and component, page by page.',
   'audit-frames': 'Nothing. Reads the listed frames and the layers in them.',
   snapshot: 'Nothing. Renders one node to PNG in this session.',
-  activity: 'Nothing. Reads the Activity drawer\'s runs this session from the plugin\'s memory; nothing is kept in the file.',
+  activity: 'Nothing. Reads this session\'s runs and the History the file keeps.',
   'panels-clean': 'With confirm: false (or none), nothing: a count of the live usage panels and how many still hold what was drawn. With confirm: true, removes each of those, re-read now; a panel edited by hand is never removed.',
   context: 'Nothing. Reads the stored brand, the variable collections, the as-built ledger and every page for its protected nodes; pages are loaded, never switched to.',
   // DRAFT (OWNER DECISION on #4038): "the changes sent are not the ones previewed", the changes-moved refusal (#3693).
   'set-override': 'With confirm: false, nothing: a preview whose result carries a previewHash, each change before and after, and every pair that moved. With confirm: true and that previewHash, the Theme write: the variables, the stored brand and a saved version, through the same handler as apply-theme; refused when a pair would drop below its minimum, the changes sent are not the ones previewed, the file\'s brand moved after the preview, or Theme has unapplied edits.',
   // Owner-approved wording (#5316, 2026-12-13).
   'set-properties': 'Component properties on the listed instances only (variant, boolean, text, instance swap by key), after saving a named version titled by args.version. Never a fill, padding, radius or size, never another layer, never a reset or a removal; a layer on a FINAL page, a locked layer, an Original · copy, anything inside one, or anything protect adds is refused and left unchanged. A run that refuses every edit saves no version.',
+  // Owner-approved wording (#5316, 2026-12-14): the two entries below.
+  'swap-instances': 'The main component of each listed instance, by swapComponent on the instance that is there, after saving a named version titled by args.version. Never an inserted, created or removed layer, never a fill, padding, radius or size; the same protected layers as set-properties are refused and left unchanged. A run that refuses every swap saves no version.',
+  'restyle-text': 'The text style of each listed text layer whose font family, font style (spaces and case aside) and size all equal the style\'s, and with it the style\'s line height and letter spacing, after saving a named version titled by args.version. Characters, fills and every other layer are left as they are; the same protected layers as set-properties are refused and left unchanged. A run that changes nothing saves no version.',
   'run-code': 'Whatever the code writes. Dev builds only; a release build answers unknown-command.',
   // DRAFT (owner question on #2853's bridge PR): the wording of the scan's entry. #2075 S2 dropped its "Dev builds only"
   // sentence: the scan ships in both released plugins (Q-SA11 A).

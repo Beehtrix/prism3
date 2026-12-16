@@ -661,3 +661,41 @@ something they cannot see.
   four style files travel; a node nudged 3px with no variable involved is invisible here.
 - **Order.** Scopes and modes are sorted on both sides. Figma's order is not the emitter's, and an order
   difference is not a defect.
+
+## Notes moved from `tools/CLAUDE.md` (#5397)
+
+*"Does what is in this Figma file match what the Prism3 engine says should be there?"* (#1553 P1). Two
+halves and a shared shape: `expected.ts` projects a normalized `State` from a brand CONFIG (the
+`figmaAnatomySet` plans, the contrast contracts, `ENGINE_VERSION`, and the emitted Figma artifacts), a
+read-only `figma_execute` snippet (in the README) builds the same `State` from the open file, and `diff.ts`
+compares them in nine categories — binding presence and target, per-mode value, mode coverage,
+scope/type, structure, contrast re-measured on the file's own colors, generator staleness, and the style
+definitions' own interiors.
+
+**P2 closes the loop — build, scan, FIX, re-scan — and the safe/unsafe boundary is the whole design
+(#1553 P2).** `fix.ts` emits a `FixPlan` and applies nothing; the writes are the operator's, through one
+`figma_execute` in the README, dry run first. Exactly two op shapes are safe: (c) `setValueForMode` back to
+the engine's value, and (a) a rebind of a raw literal to the variable the engine plans — **only when that
+variable is in the file**, which is the distinction the whole tool turns on, since the two halves of (a)
+are the same shape in the report and only one is a fix that can run. Every other finding is carried as an
+`excluded` entry with a reason, because `ops + excluded === findings`: a plan that is a silent subset of the
+diff teaches its operator that the plan is the remaining work, which is exactly the belief that makes (f)
+dangerous. Do **not** widen the safe set to "any finding with an obvious fix" — (f) is a rebuild behind a
+`STALE` guard (decision #5, held by the owner), (b) is a design decision, (d) is the reconciler's (#1570),
+(h) is a rebuild, (g) is a consequence a value fix resolves. And the direction that matters in its net is
+the *opposite* of every other check here: a missing fix is an inconvenience, an EXTRA op is a destructive
+tool, and it fails silently because the damage lands in a Figma file rather than in this repo. That is why
+`fixtures/fix-manifest.json` is hand-written and asserted in both directions, and why the two mutation arms
+that remove a safety guard are the load-bearing ones. It is also why the config being an INPUT stops being
+cosmetic here: a plan built without `--design` would write the brand's **lever defaults over the operator's
+moved levers** at every coordinate #1569 makes read as drift, so every such plan carries a standing warning
+in its `notes` saying which config it was built at. A false positive in a report is noise; the same one in a
+plan is a write.
+
+**The one thing to read before editing it: `state.ts`.** It holds the join key (`bindKey`, `canonValue`,
+`rootOf`, `instanceKey`, `underInstance`) for BOTH producers, and that is not tidiness. A join key computed
+two ways is not a noisier diff, it is a useless one — `binding-audit/reconcile.ts` one directory over
+compares an `AnatomyPlan`'s pre-materialization names against a live file's materialized ones and reports
+5,433 of 5,433 *correct* bindings as WRONG-TOKEN (#1511). Plan names therefore resolve by **lookup**, never
+by `${root}/` concatenation, and the brand root is derived (`rootOf` throws rather than picking) because
+the root is itself a brand lever.
