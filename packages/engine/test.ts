@@ -19892,7 +19892,9 @@ arm: {
       for (const id of FIELDS) {
         const outline = figmaAnatomySet(def(id));
         const under = figmaAnatomySet(applyFieldStyle(def(id), 'underline'));
-        if (under.length !== 84 || outline.length !== 84) bad.count.push(`${id}: ${outline.length} outline, ${under.length} underline`);
+        // Textarea's 84 × its four `footer` values since #5424: a Figma axis of its own, not one Field style adds.
+        const members = id === 'textarea' ? 336 : 84;
+        if (under.length !== members || outline.length !== members) bad.count.push(`${id}: ${outline.length} outline, ${under.length} underline`);
         for (const p of under) {
           const st = String(p.coord.state), status = String(p.coord.status), at = `${id}@${p.size}/${status}/${st}`;
           const c = find(p.root, 'control');
@@ -19920,7 +19922,7 @@ arm: {
           if (FOCUS.includes(st) && find(p.root, 'focusRing')?.absoluteInset !== 'focus/ring/offset') bad.ring.push(`${at}: ${find(p.root, 'focusRing')?.absoluteInset}`);
         }
       }
-      ok(bad.count.length === 0, `#2695 Q14: each field keeps its 84 members under underline, no variant axis added (${bad.count.join('; ') || 'ok'})`);
+      ok(bad.count.length === 0, `#2695 Q14: each field keeps its members under underline (84, Textarea's 336), no variant axis added (${bad.count.join('; ') || 'ok'})`);
       ok(bad.line.length === 0, `#2695 Q2/Q3: the bottom line is 1px (border-width/hairline), and 2px (border-width/thick) at every focus-visible state (${bad.line.slice(0, 3).join('; ') || 'ok'})`);
       ok(bad.sides.length === 0, `#2695 Q2: top, end and start bind border-width/none, and no scalar weight is bound (${bad.sides.slice(0, 3).join('; ') || 'ok'})`);
       ok(bad.pad.length === 0, `#2695 Q5: the inline padding is space/0 on both sides (${bad.pad.slice(0, 3).join('; ') || 'ok'})`);
@@ -21036,8 +21038,10 @@ arm: {
       // (2) the three fields, at each size: the nested label follows, the input type scales, the geometry moves.
       for (const def of [textField, select, textarea]) {
         for (const size of SIZES) {
-          const empty = figmaAnatomyPlan(def, size, { status: 'default', state: 'focus-visible' } as never).root;
-          const filled = figmaAnatomyPlan(def, size, { status: 'default', state: 'filled' } as never).root;
+          // Textarea's message is drawn at `footer=message` (#5424); the other two fields carry no footer axis.
+          const foot = def === textarea ? { footer: 'message' } : {};
+          const empty = figmaAnatomyPlan(def, size, { status: 'default', state: 'focus-visible', ...foot } as never).root;
+          const filled = figmaAnatomyPlan(def, size, { status: 'default', state: 'filled', ...foot } as never).root;
           const label = findIn(empty, 'label');
           const ctl = findIn(empty, 'control');
           const bad: string[] = [];
@@ -21063,9 +21067,11 @@ arm: {
         // in-place update (#2265) lands every member of a set built before #2266 (they were all the medium field).
         // Kept by owner decision Q221 B as the named exception to #2501's smallest-to-largest. 72 until #2318's
         // `focus-visible-filled` column (size 3 × status 4 × state 7; 28 per size).
+        // Textarea's × its four `footer` values since #5424: 336, 112 per size.
         const set = figmaAnatomySet(def, { swapTarget: 'placeholder' });
-        ok(set.length === 84 && set[0].size === 'medium' && SIZES.every((sz) => set.filter((p) => p.size === sz).length === 28),
-          `#2266 ${def.id}: the set is 84 members, 28 per size, led by size=medium (got ${set.length}, first ${String(set[0]?.size)})`);
+        const k = def === textarea ? 4 : 1;
+        ok(set.length === 84 * k && set[0].size === 'medium' && SIZES.every((sz) => set.filter((p) => p.size === sz).length === 28 * k),
+          `#2266 ${def.id}: the set is ${84 * k} members, ${28 * k} per size, led by size=medium (got ${set.length}, first ${String(set[0]?.size)})`);
       }
 
       // (2b) #2318 (owner decision Q157, 2026-10-09): THE FOCUSED FIELD THAT HOLDS A VALUE, `state=focus-visible-filled`,
@@ -21103,7 +21109,8 @@ arm: {
           }
           const set = figmaAnatomySet(def, { swapTarget: 'placeholder' });
           const added = set.filter((p) => planComponentName(p).includes('state=focus-visible-filled'));
-          ok(bad.length === 0 && seen === 12 && added.length === 12,
+          // Textarea's 12 × its four `footer` values since #5424.
+          ok(bad.length === 0 && seen === 12 && added.length === (def === textarea ? 48 : 12),
             `#2318 ${def.id}: the focused field that holds a value shows the value in text.primary, no placeholder, no ring and the 2px focus edge in the focus (or status) color, ${def === textField ? 'with the caret immediately after the value' : 'with no caret'}, in all 12 new members (${added.length} built${bad.length ? `; WRONG: ${bad.slice(0, 4).join(' | ')}` : ''})`);
         }
       }
@@ -22556,27 +22563,29 @@ arm: {
       const taParts = textarea.anatomy!.parts;
       const withTa = (over: Record<string, unknown>) => ({ ...textarea, anatomy: { ...textarea.anatomy!, parts: { ...taParts, ...over } } }) as ComponentDef;
       const findIn = (n: AnatomyPlan['root'], name: string): AnatomyPlan['root'] | undefined => n.name === name ? n : n.children.map((c) => findIn(c, name)).find(Boolean);
-      const root = figmaAnatomySet(textarea, {})[0].root;
+      // #5424: the member that draws both, `footer=both`; the footer row carries the stack gap above it.
+      const root = figmaAnatomySet(textarea, {}).find((p) => p.coord.footer === 'both')!.root;
+      const ft = findIn(root, 'footer');
       const cc = findIn(root, 'counterCell');
       const mc = findIn(root, 'messageCell');
-      // #1751: the MESSAGE cell grows now, and the counter cell hugs its caption at the row's end.
-      ok(mc?.layoutGrow === 1 && cc?.layoutGrow === undefined && findIn(root, 'messageRow')?.layoutGrow === undefined && cc?.bound.paddingTop === 'space/100' && mc?.bound.paddingTop === 'space/100'
-        && cc?.bound.paddingBottom === undefined && mc?.bound.paddingBottom === undefined,
-        `textarea grow/paddingTop: the message cell grows (layoutGrow ${String(mc?.layoutGrow)}), the counter cell (${String(cc?.layoutGrow)}) and the row do not, and both cells bind the stack gap ABOVE only (top ${String(cc?.bound.paddingTop)}/${String(mc?.bound.paddingTop)}, bottom ${String(cc?.bound.paddingBottom)}/${String(mc?.bound.paddingBottom)})`);
+      ok(mc?.layoutGrow === 1 && cc?.layoutGrow === undefined && ft?.bound.paddingTop === 'space/100' && ft?.bound.paddingBottom === undefined
+        && cc?.bound.paddingTop === undefined && mc?.bound.paddingTop === undefined,
+        `textarea grow/paddingTop: at footer=both the message cell grows (layoutGrow ${String(mc?.layoutGrow)}), the counter cell does not (${String(cc?.layoutGrow)}), and the footer binds the stack gap ABOVE only (top ${String(ft?.bound.paddingTop)}, bottom ${String(ft?.bound.paddingBottom)}); neither cell pads (${String(mc?.bound.paddingTop)}/${String(cc?.bound.paddingTop)})`);
       const refuses = (d: ComponentDef, ...res: RegExp[]) => validateComponentDef(d).errors.some((e) => res.every((r) => r.test(e)));
       ok(refuses(withTa({ counter: { ...taParts.counter, grow: true } }), /declares 'grow'/, /only a 'box'/),
         "'grow' on a NON-box part is refused BY NAME");
-      // The row is unbounded only when it neither stretches nor fills: since #2292 the root is built at 320, so a
-      // row left at `sizing.x: 'fill'` stays bounded through `body` without its crossAxisFill. Hug it as well.
-      ok(refuses(withTa({ messageRow: { ...taParts.messageRow, crossAxisFill: undefined, layout: { ...taParts.messageRow.layout!, sizing: { ...taParts.messageRow.layout!.sizing, x: 'hug' } } } }), /declares 'grow'/, /does not bound its main axis/),
-        "'grow' under a row that is neither floored, fixed nor stretched across a column is refused BY NAME — the #989 silent no-op; a HUGGING messageRow with no crossAxisFill fires it, so the row's fill is load-bearing");
+      // The #989 silent no-op: the footer HUGGING, with no crossAxisFill, around the growing message cell.
+      ok(refuses(withTa({
+        footer: { ...taParts.footer, crossAxisFill: undefined, layout: { ...taParts.footer.layout!, sizing: { x: 'hug', y: 'hug' } } },
+      }), /declares 'grow'/, /does not bound its main axis/),
+        "'grow' under a row that is neither floored, fixed nor stretched across a column is refused BY NAME — the #989 silent no-op; a HUGGING row with no crossAxisFill fires it, so a row's fill is load-bearing");
       ok(refuses(withTa({ container: { ...taParts.container, grow: true } }), /anatomy ROOT and declares 'grow'/),
         "'grow' on the anatomy root is refused BY NAME");
       ok(refuses(withTa({ counter: { ...taParts.counter, paddingTop: 'root-gap' } }), /declares 'paddingTop'/, /only a 'box'/),
         "'paddingTop' on a NON-box part is refused BY NAME");
-      ok(refuses(withTa({ messageCell: { ...taParts.messageCell, layout: undefined } }), /declares 'paddingTop'/, /binds no 'layout'/),
+      ok(refuses(withTa({ footer: { ...taParts.footer, layout: undefined } }), /declares 'paddingTop'/, /binds no 'layout'/),
         "'paddingTop' on a box with no layout is refused BY NAME");
-      ok(refuses(withTa({ messageCell: { ...taParts.messageCell, padding: { block: 'pad-y', inlineLabel: 'pad-x' } } }), /both 'padding' and 'paddingTop'/),
+      ok(refuses(withTa({ footer: { ...taParts.footer, padding: { block: 'pad-y', inlineLabel: 'pad-x' } } }), /both 'padding' and 'paddingTop'/),
         "'paddingTop' beside 'padding' is refused BY NAME");
     }
 
@@ -22811,7 +22820,8 @@ arm: {
     //     `showMessage` boolean (Code input #2789, Search #2912, Slider #3554 Q-CC6) must join this list, and so take the same
     //     default. The expected `false` is the owner's answer, not a value read off any def (docs/34).
     {
-      const MESSAGE_OFF_FAMILY = ['card-number-field', 'code-input', 'counter', 'password-field', 'search-field', 'select', 'slider', 'text-field', 'textarea'];
+      // Textarea left the list with #5424: its message is a `footer` value, not a switch, held off by default below.
+      const MESSAGE_OFF_FAMILY = ['card-number-field', 'code-input', 'counter', 'password-field', 'search-field', 'select', 'slider', 'text-field'];
       const withMsg = componentDefs.filter((d) => d.figmaProperties?.booleans?.showMessage).map((d) => d.id).sort();
       ok(JSON.stringify(withMsg) === JSON.stringify(MESSAGE_OFF_FAMILY),
         `#2926 the defs with a showMessage boolean are exactly the message-off family ${JSON.stringify(MESSAGE_OFF_FAMILY)} (got ${JSON.stringify(withMsg)}) — a new one joins the list and takes its default`);
@@ -22831,6 +22841,15 @@ arm: {
       }
       ok(msgBad.length === 0,
         `#2926 every field's message is OFF by default: the boolean, the prop and the built node (visible:false at every member) agree, and no doc says "shown by default"${msgBad.length ? ` — WRONG: ${msgBad.join(' | ')}` : ''}`);
+      // #5424 (owner decision, 2026-12-15): Textarea's message is drawn by its `footer` axis. It is off by default the
+      // same way: the axis leads with `none`, the value every member built before the axis lands on, which draws no
+      // message, and the prop defaults false.
+      const ta = componentDefs.find((x) => x.id === 'textarea')!;
+      const taSet = figmaAnatomySet(ta, { swapTarget: 'placeholder' });
+      const taNone = taSet.filter((p) => p.coord.footer === 'none');
+      ok((ta.variants as Record<string, string[]>).footer?.[0] === 'none' && ta.props.find((x) => x.name === 'showMessage')?.default === false
+        && taNone.length > 0 && taNone.every((p) => !findMsg(p.root)) && !ta.figmaProperties?.booleans?.showMessage,
+        `#2926 textarea's message is OFF by default through its footer (#5424): the axis leads with none (${String((ta.variants as Record<string, string[]>).footer?.[0])}), which draws no message on its ${taNone.length} members, showMessage defaults false, and no message switch remains`);
     }
 
     // (3) the boolean does NOT multiply the set — still status(4) × state(5) = 20 members.
@@ -28886,7 +28905,8 @@ arm: {
       const WANT_CARET = 'ABSOLUTE MIN/MIN where it sat in the flow, the placeholder at rest';
       for (const id of ['text-field', 'textarea']) {
         const plans = figmaAnatomySet(componentDefs.find((d) => d.id === id)!, { swapTarget: 'placeholder' });
-        const pick = (state: string) => plans.find((q) => q.size === 'medium' && q.coord.state === state && Object.entries(q.coord).every(([k, v]) => k === 'state' || k === 'size' || v === 'default'))!;
+        // Every other coordinate at its default: `default`, and Textarea's `footer` at `none` (#5424).
+        const pick = (state: string) => plans.find((q) => q.size === 'medium' && q.coord.state === state && Object.entries(q.coord).every(([k, v]) => k === 'state' || k === 'size' || v === 'default' || (k === 'footer' && v === 'none')))!;
         const focus = pick('focus-visible'), rest = pick('rest');
         const both = [rest, focus];
         // main's plan: the caret back in the flow, the reference position.
@@ -31213,7 +31233,9 @@ arm: {
       // on the SHIPPED payloads against the budget the test passed in: `js.length`, never the packer's `bytes`.
       {
         // The medium column only since #2266 (the set is 72 across three sizes): the 24 members this arm was sized on.
-        const taPlans = figmaAnatomySet(componentDefs.find((d) => d.id === 'textarea')!, { swapTarget: 'placeholder' }).filter((p) => p.size === 'medium');
+        // At `footer=both` since #5424: the members that draw the message and the counter, as every member built both
+        // (hidden) before the footer axis, so the payloads this arm was sized on.
+        const taPlans = figmaAnatomySet(componentDefs.find((d) => d.id === 'textarea')!, { swapTarget: 'placeholder' }).filter((p) => p.size === 'medium' && p.coord.footer === 'both');
         const taNames = JSON.stringify(taPlans.map(planComponentName));
         const over: string[] = [];
         const lost: number[] = [];
@@ -31800,7 +31822,7 @@ arm: {
         const FLOORS = new Map<ComponentDef, RegExp[]>([
           // #2292: each field's ROOT is built 320 wide (FIXED across) on both hosts, and the bordered control FILLS
           // it — FIXED along its row with the column's STRETCH (textarea's through `body`, which stretches too).
-          [textarea, [/\/messageRow HORIZONTAL p:FIXED c:AUTO align:STRETCH /, /\/messageCell VERTICAL p:AUTO c:FIXED align:INHERIT grow:1 /, /\/message undefined p:FIXED .*align:STRETCH /, /\/label undefined p:FIXED .*align:STRETCH /,
+          [textarea, [/\/body\/footer HORIZONTAL p:FIXED c:AUTO align:STRETCH /, /\/footer\/messageCell VERTICAL p:AUTO c:FIXED align:INHERIT grow:1 /, /\/message undefined p:FIXED .*align:STRETCH /, /\/label undefined p:FIXED .*align:STRETCH /,
             new RegExp(`^/[^/]+/[^/]+ VERTICAL p:AUTO c:FIXED .* w:${BUILD_W}$`), /\/body VERTICAL p:AUTO c:FIXED align:STRETCH /, /\/body\/control HORIZONTAL p:FIXED c:AUTO align:STRETCH /]],
           [checkboxGroup, [/\/row1 undefined p:FIXED .*align:STRETCH /, /\/label undefined p:FIXED .*align:STRETCH /]],
           // radio-group is checkbox-group's twin (#1475), so its row and label stretch the same way (#1757 re-review).
@@ -32431,7 +32453,8 @@ arm: {
             if (!fd) { wrong.push(`${id}: no def`); continue; }
             const members = figmaAnatomySet(fd, { swapTarget: 'placeholder' }).filter((p) => {
               const c = p.coord as Record<string, string>;
-              return focusStates.includes(c.state) && Object.entries(coord).every(([k, v]) => c[k] === v);
+              // Textarea at `footer=none` (#5424): the edge is the control's, the same at every footer value.
+              return focusStates.includes(c.state) && Object.entries(coord).every(([k, v]) => c[k] === v) && (c.footer ?? 'none') === 'none';
             });
             // The cell carries the code input's two statuses since Q-CC1 A (#3554); the Counter has no status axis.
             const statuses = id === 'counter' ? ['default'] : id === 'code-input-cell' ? ['default', 'error'] : Object.keys(ROLE);
@@ -44597,6 +44620,9 @@ arm: {
     'divider.labeled': { prop: 'label', map: { undefined: 'false' }, reason: 'a divider is labeled by setting `label`; with no label it is the plain rule' },
     // #4110: code has no type prop. With no `src` the chain shows the initials of the required `name`, the first member.
     'avatar.type': { prop: 'src', map: { undefined: 'initials' }, reason: 'with no photo, an avatar shows the initials of its required name; the image and the glyph follow from src and name at run time' },
+    // #5424 (owner decision, 2026-12-15): the footer is the Figma projection of `showMessage` and `showCount`, both off by
+    // default, and with both off nothing shows under the box.
+    'textarea.footer': { prop: 'showMessage', map: { undefined: 'none', false: 'none' }, reason: 'the footer projects showMessage and showCount, both off by default, so nothing shows under the box: none' },
     'breadcrumbs.path': { prop: 'responsive', map: { undefined: 'full', false: 'full', true: 'full' }, reason: 'Breadcrumbs renders the trail by default; `responsive` only swaps in the parent link below 480px' },
   };
   // NO RECORDED EXCEPTIONS (#2752, owner decisions Q1 B and Q2 A, 2026-10-16): every size ladder leads with medium and
@@ -47569,8 +47595,10 @@ arm: {
         bad.push(`${planComponentName(p)}: ${JSON.stringify({ target: label?.nestTarget, variant: label?.nestVariant, member })}`);
       else if (want.state === 'disabled') dimmed++;
     }
-    ok(plans.length === 84 && dimmed === 12 && bad.length === 0,
-      `#2738 ${id} label-dims: the nested FieldLabel is at state=disabled on the 12 disabled members and at state=rest on the other 72, read-only included, and each coordinate resolves to one FieldLabel member (${plans.length} members, ${dimmed} dimmed)${bad.length ? ` — WRONG on ${bad.length}: ${bad.slice(0, 2).join(' | ')}` : ''}`);
+    // Textarea's × its four `footer` values since #5424.
+    const k = id === 'textarea' ? 4 : 1;
+    ok(plans.length === 84 * k && dimmed === 12 * k && bad.length === 0,
+      `#2738 ${id} label-dims: the nested FieldLabel is at state=disabled on the ${12 * k} disabled members and at state=rest on the other ${72 * k}, read-only included, and each coordinate resolves to one FieldLabel member (${plans.length} members, ${dimmed} dimmed)${bad.length ? ` — WRONG on ${bad.length}: ${bad.slice(0, 2).join(' | ')}` : ''}`);
     const limit = codeOnlyText(def.anatomy!.codeOnly).filter((e) => /LABEL's disabled dimming/i.test(e));
     ok(limit.length === 0, `#2738 ${id} codeOnly: no entry records the label's disabled dimming as a projection limit (found ${JSON.stringify(limit)})`);
   }

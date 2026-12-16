@@ -457,12 +457,10 @@
       ]
     },
     "textarea": {
-      "members": 84,
-      "sha256": "11f0fd30b6d9216cec1ea26e5a2d34b15eba9f45a87e2b15ce2fb6c183e7a3b9",
+      "members": 336,
+      "sha256": "65b1fa05c446510447c25e8f082047a804a1f859506fc5b7cc3c86aaebfc5c2b",
       "properties": [
-        "character count:BOOLEAN",
         "count:TEXT",
-        "message:BOOLEAN",
         "placeholder:TEXT",
         "resize handle:BOOLEAN",
         "value:TEXT"
