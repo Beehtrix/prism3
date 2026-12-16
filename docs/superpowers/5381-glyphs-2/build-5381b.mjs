@@ -6,9 +6,13 @@
 // 24 grid, 1.5 stroke, round caps and joins, currentColor, the context faint at 40%. Ink codes: s stroke · f fill ·
 // g ghost stroke (context, 40%) · gf ghost fill. The helpers are that file's, number for number, plus a circle.
 //
-// THE FAMILY. A collection tile is its value type's mark in full ink, lower left, with one faint card corner behind it,
-// upper right: the mark says what the values are, the corner says there is a set of them. The corner is the same path
-// in all four, so the four read as one family and differ only by their mark.
+// THE SECOND PASS (owner, 2026-12-16, PR comment 7772217682 on #5452): the drawn directions are dropped. Each collection
+// tile is its value type's obvious mark, drawn alone with no card corner: a switch, a palette, "Tt", "123". The marks are
+// Tabler's (vendored for the studio chrome), but a tile cannot take a vendored path as it is: the tile gate reads absolute
+// M L H V A Z only, and Tabler writes relative commands and, in the palette, three cubic curves. So each is Tabler's
+// geometry rewritten in absolute commands at the tile's 1.5 stroke: toggle-left, number-123 and text-size exactly; the
+// palette with its three curves as two elliptical arcs. `TABLER` keeps each source as published, for the review page.
+// "Tt" is text-size, not typography: Tabler's typography is a serifed A, and the owner's mark is "Tt".
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,29 +24,35 @@ const L = (x1, y1, x2, y2) => `M${x1} ${y1}L${x2} ${y2}`;
 const P = (...p) => 'M' + p.reduce((a, v, i) => a + (i % 2 ? ` ${v}` : (i ? 'L' : '') + v), '');
 const C = (cx, cy, r) => `M${n(cx - r)} ${cy}A${r} ${r} 0 1 0 ${n(cx + r)} ${cy}A${r} ${r} 0 1 0 ${n(cx - r)} ${cy}Z`;
 
-/** The collection's faint card corner, behind the mark. */
-const CARD = ['g', 'M9 3H19A2 2 0 0 1 21 5V15'];
-
 // [id, the row it draws, what it replaces, layers, note]
 export const DRAWINGS = [
-  ['color-collection', 'A color collection, and its values', '#5438\'s drawing (a frame of swatch rows)',
-    [CARD, ['f', R(3, 10, 7.5, 9, 2)], ['s', R(11.5, 10, 6, 9, 2)]],
-    'Two swatches, one filled: the values are colors. Behind them, faint, the corner of the set.'],
-  ['number-collection', 'A number collection, and its values', '#5438\'s drawing (a name over a ruler)',
-    [CARD, ['s', L(9, 7, 7, 21) + L(14.5, 7, 12.5, 21) + L(4, 11.5, 16.5, 11.5) + L(3.5, 16.5, 16, 16.5)]],
-    'A number sign: the values are numbers. The set\'s corner behind it.'],
-  ['string-collection', 'A string collection, and its values', 'the number collection\'s drawing',
-    [CARD, ['f', C(6.5, 16, 2.5)], ['s', 'M4 16A6 6 0 0 1 8.5 9'], ['f', C(13.5, 16, 2.5)], ['s', 'M11 16A6 6 0 0 1 15.5 9']],
-    'Opening quotes: the values are text (a font family, a cut, an easing curve). The set\'s corner behind them.'],
-  ['boolean-collection', 'A boolean collection, and its values', 'the number collection\'s drawing',
-    [CARD, ['s', P(3.5, 10.5, 6.5, 13.5, 12, 7.5)], ['s', L(4, 15.5, 9.5, 21) + L(9.5, 15.5, 4, 21)]],
-    'A check over a cross, true and false: the values are on or off. The set\'s corner behind them.'],
+  ['color-collection', 'A color collection, and its values', 'the first pass\'s two swatches',
+    [['s', 'M12 21A9 9 0 0 1 12 3A9 8 0 0 1 21 11A4.5 4 0 0 1 16.5 15H14A2 2 0 0 0 13 18.75A1.3 1.3 0 0 1 12 21'], ['s', C(8.5, 10.5, 1)], ['s', C(12.5, 7.5, 1)], ['s', C(16.5, 10.5, 1)]],
+    'A palette: the values are colors. Tabler palette, its curves drawn as arcs.'],
+  ['number-collection', 'A number collection, and its values', 'the first pass\'s number sign',
+    [['s', 'M3 10L5 8V16'], ['s', 'M9 8H12A1 1 0 0 1 13 9V11A1 1 0 0 1 12 12H10A1 1 0 0 0 9 13V15A1 1 0 0 0 10 16H13'], ['s', 'M17 8H19.5A1.5 1.5 0 0 1 21 9.5V10.5A1.5 1.5 0 0 1 19.5 12H18H19.5A1.5 1.5 0 0 1 21 13.5V14.5A1.5 1.5 0 0 1 19.5 16H17']],
+    '"123": the values are numbers. Tabler number-123.'],
+  ['string-collection', 'A string collection, and its values', 'the first pass\'s opening quotes',
+    [['s', 'M3 7V5H16V7'], ['s', 'M10 5V19'], ['s', 'M12 19H8'], ['s', 'M15 13V12H21V13'], ['s', 'M18 12V19'], ['s', 'M17 19H19']],
+    '"Tt": the values are text (a font family, a cut, an easing curve). Tabler text-size.'],
+  ['boolean-collection', 'A boolean collection, and its values', 'the first pass\'s check over a cross',
+    [['s', 'M2 12A6 6 0 0 1 8 6H16A6 6 0 0 1 22 12A6 6 0 0 1 16 18H8A6 6 0 0 1 2 12'], ['s', C(8, 12, 2)]],
+    'A switch: the values are on or off. Tabler toggle-left.'],
   ['mode', 'A Clean up mode row (for comparison)', 'Tabler stack-2 (layers), the chrome\'s stand-in',
     [['g', R(3, 4, 18, 16, 2)], ['s', R(9, 4, 6, 16, 1.5)]],
     'One column of a collection in full ink, the rest faint: a mode is one column of values.'],
 ];
 
 /** The chrome's `layers` stand-in, vendored Tabler stack-2, drawn beside the mode tile for comparison. Not a drawing. */
+/** Each collection mark's Tabler source, as published (relative commands, 2 stroke): shown beside the tile, not a drawing. */
+const TABLER = {
+  'color-collection': ['palette', ['M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25', 'M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', 'M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', 'M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0']],
+  'number-collection': ['number-123', ['M3 10l2 -2v8', 'M9 8h3a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-2a1 1 0 0 0 -1 1v2a1 1 0 0 0 1 1h3', 'M17 8h2.5a1.5 1.5 0 0 1 1.5 1.5v1a1.5 1.5 0 0 1 -1.5 1.5h-1.5h1.5a1.5 1.5 0 0 1 1.5 1.5v1a1.5 1.5 0 0 1 -1.5 1.5h-2.5']],
+  'string-collection': ['text-size', ['M3 7v-2h13v2', 'M10 5v14', 'M12 19h-4', 'M15 13v-1h6v1', 'M18 12v7', 'M17 19h2']],
+  'boolean-collection': ['toggle-left', ['M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M2 12a6 6 0 0 1 6 -6h8a6 6 0 0 1 6 6a6 6 0 0 1 -6 6h-8a6 6 0 0 1 -6 -6']],
+};
+const tablerSvg = (ds, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ds.map((d) => `<path d="${d}"/>`).join('')}</svg>`;
+
 const LAYERS = [['s', 'M12 4L4 8L12 12L20 8L12 4'], ['s', 'M4 12L12 16L20 12'], ['s', 'M4 16L12 20L20 16']];
 
 /** The digest `lint-tile-glyphs.ts` holds a drawing to: sha256 over the JSON of the layers in this file's ink codes, first 16 hex. */
@@ -54,17 +64,17 @@ const svg = (layers, size) => {
 };
 const tile = (layers, size) => `<span class="tile" style="width:${Math.round(size * 1.5)}px;height:${Math.round(size * 1.5)}px">${svg(layers, size)}</span>`;
 const sizes = (layers) => `<div class="sizes">${[16, 20, 24].map((s) => `<div class="pair"><div class="light">${tile(layers, s)}</div><div class="dark">${tile(layers, s)}</div><span>${s}px</span></div>`).join('')}</div>`;
-const card = ([id, row, was, layers, note]) => `<section class="card"><div class="big">${svg(layers, 72)}</div><div class="meta"><h3>${id}</h3><p class="row">${row}</p><p class="was">Replaces: ${was}</p><p class="note">${note}</p>${sizes(layers)}<code>${digest(layers)}</code></div></section>`;
+const card = ([id, row, was, layers, note]) => `<section class="card"><div class="big">${svg(layers, 72)}</div><div class="meta"><h3>${id}</h3><p class="row">${row}</p><p class="was">Replaces: ${was}</p><p class="note">${note}</p>${sizes(layers)}${TABLER[id] ? `<p class="was">Source: Tabler ${TABLER[id][0]}, as published</p><div class="src">${tablerSvg(TABLER[id][1], 36)}</div>` : ''}<code>${digest(layers)}</code></div></section>`;
 const stand = `<section class="card stand"><div class="big">${svg(LAYERS, 72)}</div><div class="meta"><h3>layers (today)</h3><p class="row">The stand-in a Clean up mode row draws now</p><p class="note">The chrome's generic layers glyph, not a tile drawing. Shown for comparison with the mode tile; no digest.</p>${sizes(LAYERS)}</div></section>`;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const html = `<!doctype html><meta charset="utf-8"><title>#5381 collection and mode tiles</title><style>
 body{font:13px/1.4 system-ui,sans-serif;margin:24px;color:#1a1a1a;background:#fff}h1{font-size:18px}h2{font-size:15px;margin:24px 0 8px}h3{margin:0 0 4px;font:600 14px ui-monospace,monospace}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px}.card{display:flex;gap:16px;border:1px solid #ddd;border-radius:8px;padding:16px}.stand{border-style:dashed}
-.big{color:#1a1a1a}.meta p{margin:2px 0}.row{font-weight:600}.was,.note{color:#555}.sizes{display:flex;gap:12px;margin:8px 0}.pair{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#666}
+.big{color:#1a1a1a}.src{color:#888;margin:4px 0}.meta p{margin:2px 0}.row{font-weight:600}.was,.note{color:#555}.sizes{display:flex;gap:12px;margin:8px 0}.pair{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#666}
 .tile{display:inline-flex;align-items:center;justify-content:center;border-radius:6px}.light .tile{background:#f2f2f2;color:#3d3d3d}.dark .tile{background:#2c2c2c;color:#d6d6d6}code{font-size:11px;color:#888}
-</style><h1>#5381 follow-up: collection tiles by value type, and a mode tile</h1><p>Each at 72px, then as a Queue tile (a 16px glyph in its 24px tile, light and dark) at 16, 20 and 24px. The code under each is the digest the gate holds it to.</p>
-<h2>Collections: the value type first, the set second</h2><div class="grid">${DRAWINGS.slice(0, 4).map(card).join('')}</div>
+</style><h1>#5381 follow-up, second pass: collection tiles as their type's mark, and a mode tile</h1><p>Each at 72px, then as a Queue tile (a 16px glyph in its 24px tile, light and dark) at 16, 20 and 24px. The code under each is the digest the gate holds it to.</p>
+<h2>Collections: the value type's mark, alone</h2><div class="grid">${DRAWINGS.slice(0, 4).map(card).join('')}</div>
 <h2>A mode, beside today's stand-in</h2><div class="grid">${card(DRAWINGS[4])}${stand}</div>`;
   writeFileSync(join(dirname(fileURLToPath(import.meta.url)), 'glyphs-5381b.html'), html);
   for (const [id, , , layers] of DRAWINGS) console.log(`${id.padEnd(20)} ${digest(layers)}`);

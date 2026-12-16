@@ -4,21 +4,21 @@ Each new drawing against the drawer's 69 other drawings and the other 4 new ones
 
 | # | Pair | Difference |
 |---|---|---|
-| 1 | number-collection · string-collection | 57% |
-| 2 | color-collection · string-collection | 58% |
-| 3 | color-collection · number-collection | 60% |
-| 4 | mode · usage-panels | 61% |
-| 5 | color-collection · paint-style | 61% |
-| 6 | mode · textarea | 62% |
-| 7 | mode · image | 62% |
-| 8 | color-collection · dialog | 63% |
-| 9 | string-collection · field-message | 63% |
-| 10 | color-collection · toggle-button | 64% |
+| 1 | boolean-collection · focus-ring | 41% |
+| 2 | boolean-collection · search-field | 48% |
+| 3 | color-collection · avatar | 49% |
+| 4 | boolean-collection · segmented-control | 49% |
+| 5 | boolean-collection · text-field | 52% |
+| 6 | number-collection · button | 53% |
+| 7 | boolean-collection · password-field | 59% |
+| 8 | boolean-collection · select | 59% |
+| 9 | mode · usage-panels | 61% |
+| 10 | number-collection · tag | 61% |
 
 Each new drawing's nearest:
 
-- color-collection: nearest string-collection, 58%
-- number-collection: nearest string-collection, 57%
-- string-collection: nearest number-collection, 57%
-- boolean-collection: nearest number-collection, 72%
+- color-collection: nearest avatar, 49%
+- number-collection: nearest button, 53%
+- string-collection: nearest icon-button, 69%
+- boolean-collection: nearest focus-ring, 41%
 - mode: nearest usage-panels, 61%
