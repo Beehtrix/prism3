@@ -10676,6 +10676,13 @@ const tBrand = (id: string, ty: any) => brandTheme({ id, primary: { l: 0.5, c: 0
     && !!inter && inter.filter((c) => c.italic).length === 9 && JSON.stringify(knownCutsOf('clash display ')) === JSON.stringify(clash),
     `#5346 no italic: Clash Display's cuts are its six weights, all upright, and an italic asks for the upright cut (got ${JSON.stringify(clash)})`);
 
+  // #5370: Manrope and Space Grotesk ship no italic either (Google Fonts lists upright weights only), so each reports its
+  // weights upright only. Mutation: remove either from `NO_ITALIC` → this arm fails.
+  const mr = knownCutsOf('Manrope'), sg = knownCutsOf('space grotesk');
+  ok(!!mr && mr.length === 7 && mr.every((c) => !c.italic) && !!sg && sg.length === 5 && sg.every((c) => !c.italic)
+    && JSON.stringify(nearestCut(sg, 500, true)) === JSON.stringify({ weight: 500, italic: false }),
+    `#5370 no italic: Manrope (7 weights) and Space Grotesk (5) report upright cuts only (got ${mr?.length}, ${sg?.length}, italic ${[...(mr ?? []), ...(sg ?? [])].filter((c) => c.italic).length})`);
+
   // THE LITERAL: label's `emphasis` (600) on Helvetica (400, 700) moves to 700; with `strong` at 800 no role is 700.
   const lit = tryBrand('w5224-literal', { families: { label: 'Helvetica' }, weightRoles: { strong: 800 } });
   ok(fw(lit, ['label', 'md', 'emphasis']) === 700
@@ -26532,6 +26539,8 @@ arm: {
       // a shorter ladder, which is why the authored number is the right oracle and "one per declared
       // value" would have read this as a pass and button's real gap as one too.
       { def: switchRow, part: 'label', axes: { size: 2 } },
+      // #5435: the description is `body.xs` under both labels (12 under 12, floored; 12 under 14), so one style.
+      { def: switchRow, part: 'description', axes: { size: 1 } },
       // `tag` (2026-09-27) binds Button's three label rungs, so three sizes discriminate into three styles.
       { def: tag, part: 'label', axes: { size: 3 } },
       // NAVITEM (#4981 Q4): the label is regular, or the emphasis weight on the current item: one size, two styles across
@@ -39300,6 +39309,12 @@ arm: {
     // at once) inside a fixed square, so there is no wrapping block to float against.
     'step-item.marker':
       "the disc is a fixed square holding one short number, or a single glyph in its place (gated on status, never two at once), so centring places the only line in the middle of the disc.",
+    // #5435 (owner decision A, 2026-12-16): Switch.Row's root pairs its text column (the label, and the description
+    // under it) with the switch's line-box cell, centered and `space-between`, so the switch trails at fill width. The
+    // ONE row family exempt from Q?3 A: the owner chose the settings-row convention, the switch centered on the
+    // label and description together. Checkbox.Row and Radio.Row keep first-line alignment.
+    'switch-row.row':
+      "owner decision A on #5435: a settings row centers the trailing switch on its label and description together, and the root's space-between carries it to the trailing edge at fill width; the option rows, whose control leads, keep it on the first line.",
     'tag.labelCheck':
       "the tag's height is fixed at one line in Figma and its label is one line there, so the check mark (and, one row out, the leading icon) center against the only line; in code a wrapped label centers them on the label block, which is held for the owner (tag.ts notes.contested).",
   };
@@ -39311,8 +39326,12 @@ arm: {
     for (const [n, p] of Object.entries(ps)) {
       if (!p.layout || p.layout.direction !== 'row') continue;
       const kids = (p.children ?? []).map((c) => ps[c]).filter(Boolean);
-      if (!kids.some((k) => k.kind === 'text')) continue;
-      if (!kids.some((k) => k.kind !== 'text' && (k.size !== undefined || k.height !== undefined))) continue;
+      // A text COLUMN (a box holding only text, as a label with a description under it) is a text side too (#5435):
+      // a row pairing a control with one is the same pairing one level out.
+      const textSide = (k: (typeof kids)[number]) => k.kind === 'text'
+        || (k.kind === 'box' && (k.children ?? []).length > 0 && (k.children ?? []).every((c) => ps[c]?.kind === 'text'));
+      if (!kids.some(textSide)) continue;
+      if (!kids.some((k) => !textSide(k) && (k.size !== undefined || k.height !== undefined))) continue;
       pairedRows++;
       if (p.layout.align === 'center' && !CENTRE_OK[`${def.id}.${n}`]) centred.push(`${def.id}.${n}`);
     }
@@ -39354,6 +39373,9 @@ arm: {
       (ps[n].kind === 'box' && (ps[n].paintSlots ?? []).includes('fill'))
       || (ps[n].kind === 'nest' && (ps[n].nests ?? '').endsWith('-control')));
     ok(!!ctrlName, `#1201 ${def.id}: has a control part (an inline 'fill' box, or a nested '*-control' instance)`);
+    // NAMED EXCEPTION (#5435, owner decision A): Switch.Row's ROOT pairs the text column with the control cell and
+    // centers them (`space-between`, so a stretched row carries the switch to its trailing edge). The control still
+    // sits one level down, in its line-box cell, which is what this assertion holds.
     ok(!(rootRow.children ?? []).includes(ctrlName!),
       `#1201 ${def.id}: the control is NOT a direct child of the row — the row top-aligns and the control centres one level down (row children: [${(rootRow.children ?? []).join(', ')}])`);
     // Its wrapper: the part whose children include the control, height bound to the line-box, centred.
@@ -39372,6 +39394,15 @@ arm: {
     // construction), so a single line is centered in the floor and a wrapped label still holds line one.
     const pairName = Object.keys(ps).find((n) => (ps[n].children ?? []).includes(boxName ?? ''));
     const pair = pairName ? ps[pairName] : undefined;
+    if (def.id === 'switch-row') {
+      // #5435 (owner decision A, 2026-12-16): Switch.Row ONLY relaxes Q?3 A. Its root pairs `[textStack, controlCell]`,
+      // centers them and justifies `space-between`, so the switch centers on the label and description together and
+      // trails at fill width. The option rows below keep first-line alignment.
+      ok(pair === rootRow && pair?.layout?.align === 'center' && pair?.layout?.justify === 'space-between'
+        && JSON.stringify(rootRow.children) === JSON.stringify(['textStack', 'controlCell']),
+        `#1201 switch-row (#5435 exception): the ROOT pairs [textStack, controlCell], centered, space-between, so the switch trails at fill width and centers on the text ('${pairName}' align='${pair?.layout?.align}' justify='${pair?.layout?.justify}'; root children [${(rootRow.children ?? []).join(', ')}])`);
+      continue;
+    }
     ok(pair?.layout?.align === 'start' && (pair === rootRow || (rootRow.children ?? []).length === 1 && rootRow.children![0] === pairName),
       `#1201 ${def.id}: and the row pairing the control with its label stays top-aligned ('${pairName}' align='${pair?.layout?.align}'; root children [${(rootRow.children ?? []).join(', ')}]) — the centring lives in the box, never on the control-and-label row`);
     // #1226 step 2 / #1354 — THE NESTED CONTROL DOES NOT STRETCH TO THE LINE BOX. A nested instance in an
@@ -39579,8 +39610,11 @@ arm: {
             return x;
           };
           const ctl = v(find(row, 'control')?.bound?.width);
-          const want = xOf('controlCell') + ctl + GAP_PX[density][size];
-          if (!(ctl > 0 && Math.abs(xOf('description') - want) < 0.01 && Math.abs(xOf('label') - want) < 0.01))
+          // Switch.Row's label LEADS (#5435): its label and description start at the text column's own start, ahead of
+          // the control. The option rows' start one gap past it.
+          const want = id === 'switch-row' ? xOf('textStack') : xOf('controlCell') + ctl + GAP_PX[density][size];
+          // Switch.Row's track pins its height only (its width is the variant's), so only a leading control is measured.
+          if (!((id === 'switch-row' || ctl > 0) && Math.abs(xOf('description') - want) < 0.01 && Math.abs(xOf('label') - want) < 0.01))
             offStart.push(`${where}: description at ${xOf('description')}, label at ${xOf('label')} — want ${want} (a ${ctl}px control, then ${GAP_PX[density][size]})`);
         }
       }
@@ -39589,7 +39623,7 @@ arm: {
   ok(measured >= 8 * 3 * worlds.length && worlds.length >= 4, `#3173: every row, size and density measured in every corpus brand (${measured}, ${worlds.length} brands)`);
   ok(starts >= 6 * worlds.length, `#3173: the description start is measured on both option rows at every size (${starts})`);
   ok(offGap.length === 0, `#3173 gap: the control-to-label gap is 8/12/12 at comfortable, 6/8/8 compact, 12/16/16 spacious, in px, on all three rows in every corpus brand${offGap.length ? ` — OFF: ${offGap.slice(0, 4).join('; ')}` : ''}`);
-  ok(offStart.length === 0, `#3173 description start: the label and the description start one gap past the control${offStart.length ? ` — OFF: ${offStart.slice(0, 4).join('; ')}` : ''}`);
+  ok(offStart.length === 0, `#3173 description start: the label and the description start together, one gap past a leading control (at the row's start on Switch.Row, #5435)${offStart.length ? ` — OFF: ${offStart.slice(0, 4).join('; ')}` : ''}`);
 }
 
 // ---- #2894: THE OPTION ROWS LAND ON THE CONTROL-HEIGHT LADDER (owner decision Q539, A on every question) --------
@@ -39603,6 +39637,8 @@ arm: {
 //   comfortable 36/44/56 in every corpus brand; compact 29/36/44; spacious 44/56/68 (Switch.Row has no large).
 // Mutations: the row back to align:start → `… centered`; `minHeight` dropped from the row part → `… lands on the
 // ladder` (Figma 40 at medium, not 44); `content` centered → #1009 half-1 and #1201, by name.
+// NAMED EXCEPTION (#5435, owner decision A): Switch.Row's ROOT pairs its text column and control cell and centers
+// them, so the switch centers on a two-line text block rather than holding line one. Its arm says so by name below.
 {
   type PN = { name: string; type?: string; children: PN[]; bound?: Record<string, string>; counterAxisAlignItems?: string };
   const find = (n: PN, name: string): PN | undefined => (n.name === name ? n : n.children.map((c) => find(c, name)).find(Boolean));
@@ -39642,7 +39678,7 @@ arm: {
     }
   }
   ok(corpus.length >= 5 && rebuilt >= 4, `#2894: the corpus brands are present to measure (${corpus.length} emitted, ${rebuilt} rebuilt at compact and spacious from their design.md)`);
-  const offLadder: string[] = [], offCenter: string[] = [], offLine: string[] = [], offPad: string[] = [], offTarget: string[] = [];
+  const offLadder: string[] = [], offCenter: string[] = [], offLine: string[] = [], offSwitch: string[] = [], offPad: string[] = [], offTarget: string[] = [];
   let measured = 0;
   for (const def of rows) {
     for (const density of ['compact', 'comfortable', 'spacious'] as const) {
@@ -39671,7 +39707,8 @@ arm: {
             // Inside `content`: the cell and the label at the pairing row's alignment; line one's middle vs the cell's.
             const cellMid = place(pair?.counterAxisAlignItems, cellH, content) + cellH / 2;
             const lineOneMid = place(pair?.counterAxisAlignItems, textH, content) + inset + line / 2;
-            return { H, mid: top + content / 2, firstLine: Math.abs(cellMid - lineOneMid), padT, padB };
+            const textMid = place(pair?.counterAxisAlignItems, textH, content) + textH / 2;
+            return { H, mid: top + content / 2, firstLine: Math.abs(cellMid - lineOneMid), onText: Math.abs(cellMid - textMid), padT, padB };
           };
           // CODE: the def's own keys (`min-height`, `pad-y`), CSS's border-box min-height, the row's `align`.
           const code = (lines: number) => {
@@ -39686,7 +39723,12 @@ arm: {
           const at1 = `${def.id} ${w.brand} ${density} ${size}`;
           if (!(Math.abs(one.H - want) <= 0.5 && Math.abs(c1 - want) <= 0.5)) offLadder.push(`${at1}: Figma ${one.H.toFixed(1)} · code ${c1.toFixed(1)} (want ${want})`);
           if (Math.abs(one.mid - one.H / 2) > 0.5) offCenter.push(`${at1} (row ${row.counterAxisAlignItems}): content center ${one.mid.toFixed(2)} vs ${(one.H / 2).toFixed(2)}`);
-          if (!(pair && pair !== row && pair.counterAxisAlignItems === 'MIN' && one.firstLine <= 1 && two.firstLine <= 1 && two.H >= one.padT + inset + 2 * line + one.padB - 0.01 && Math.abs(code(2) - two.H) <= 0.5))
+          const grownOk = two.H >= one.padT + inset + 2 * line + one.padB - 0.01 && Math.abs(code(2) - two.H) <= 0.5;
+          if (def.id === 'switch-row') {
+            // #5435 (owner decision A): the root is the pair, centered; one line sits on the cell, two center on it.
+            if (!(pair === row && row.counterAxisAlignItems === 'CENTER' && one.firstLine <= 1 && two.onText <= 1 && grownOk))
+              offSwitch.push(`${at1} (pair ${pair?.name} ${pair?.counterAxisAlignItems}): cell off line one by ${one.firstLine.toFixed(2)}, off a two-line text's center by ${two.onText.toFixed(2)}; two-line Figma ${two.H.toFixed(1)} · code ${code(2).toFixed(1)}`);
+          } else if (!(pair && pair !== row && pair.counterAxisAlignItems === 'MIN' && one.firstLine <= 1 && two.firstLine <= 1 && grownOk))
             offLine.push(`${at1} (content ${pair?.name} ${pair?.counterAxisAlignItems}): cell off line one by ${two.firstLine.toFixed(2)} on two lines; two-line Figma ${two.H.toFixed(1)} · code ${code(2).toFixed(1)}`);
           if (density === 'comfortable' && !(row.bound?.paddingTop === PAD_STEP[size].replace('.', '/') && row.bound?.paddingBottom === PAD_STEP[size].replace('.', '/')))
             offPad.push(`${at1}: pad ${row.bound?.paddingTop}/${row.bound?.paddingBottom} (want ${PAD_STEP[size]})`);
@@ -39703,6 +39745,8 @@ arm: {
     `#2894 option rows: a single-line row's content is centered in its floor, within 0.5px${offCenter.length ? ` — OFF: ${offCenter.slice(0, 6).join('; ')}` : ''}`);
   ok(offLine.length === 0,
     `#2894 option rows: inside a top-aligned \`content\` box, the control stays on line one of a one- and a two-line label (within 1px), and a wrapped row grows by its padding, Figma and code agreeing${offLine.length ? ` — OFF: ${offLine.slice(0, 6).join('; ')}` : ''}`);
+  ok(offSwitch.length === 0,
+    `#2894 switch-row (#5435 exception to Q?3 A): the root centers the text and the control cell, so the control sits on a one-line label and on the center of a two-line text, and a wrapped row grows by its padding, Figma and code agreeing${offSwitch.length ? ` — OFF: ${offSwitch.slice(0, 6).join('; ')}` : ''}`);
   ok(offPad.length === 0,
     `#2894 option rows: the block padding is the per-size minimum, space.075/100/150, top and bottom at comfortable${offPad.length ? ` — OFF: ${offPad.slice(0, 6).join('; ')}` : ''}`);
   ok(offTarget.length === 0,
@@ -43978,6 +44022,33 @@ arm: {
   const studioLine = gatesRef.slice(gatesRef.indexOf('npm run test         -w @prism3/studio'), gatesRef.indexOf('npm run build        -w @prism3/studio'));
   ok(JSON.parse(R('apps/studio/package.json')).scripts.test.includes('run-suites') && studioLine.includes('suites.json') && !/the provenance model \(#722\)/.test(studioLine),
     '#4203 the gate reference: studio `npm run test` is described as the suites.json run, not the provenance test file');
+  // #5457: gate-reference entries that contradicted their gate, and a header that called its own CI wiring pending.
+  // Each claim is held against the code fact that makes it false, never against the header's prose.
+  const entryOf = (cmd: string) => { const h = gatesRef.indexOf(`### \`${cmd}\``); return h < 0 ? '' : gatesRef.slice(h, gatesRef.indexOf('\n### ', h + 1)); };
+  const gateSrc5457 = (g: string) => R(`packages/engine/${g}.ts`);
+  const facadeEntries = [...(gateSrc5457('lint-engine-facade').match(/const ENTRIES: Record<string, string> = \{([\s\S]*?)\};/)?.[1] ?? '').matchAll(/^\s*'@prism3\/engine[^']*':/gm)].length;
+  const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  const stale5457: [string, boolean][] = [
+    ['lint-ratio-truth: translucent overlays unverified, though it recomputes ink-on-composite',
+      /overlays are unverified/.test(entryOf('npx tsx packages/engine/lint-ratio-truth.ts')) && /r\.model === 'ink-on-composite'/.test(gateSrc5457('lint-ratio-truth'))],
+    ['lint-lineheight-bake: no line-height variable, though the emission has them',
+      /no line-height (Figma )?variable (exists|is even emitted)/.test(entryOf('npx tsx packages/engine/lint-lineheight-bake.ts')) && /font\/line-height\//.test(R('packages/engine/out/figma/prism3/text-spacing.json'))],
+    ['lint-cut-binding: a FONT_STYLE-scoped cut, though the gate holds the scopes to []',
+      /FONT_STYLE/.test(entryOf('npx tsx packages/engine/lint-cut-binding.ts')) && /JSON\.stringify\(v\.scopes\) !== '\[\]'/.test(gateSrc5457('lint-cut-binding'))],
+    ['lint-lever-sweep: sliders not swept, though SWEPT_CONTROLS has slider',
+      /Not swept: sliders/.test(entryOf('npx tsx packages/engine/lint-lever-sweep.ts')) && /SWEPT_CONTROLS[^=]*= \[[^\]]*'slider'/.test(gateSrc5457('lint-lever-sweep'))],
+    [`lint-engine-facade: an entry count other than the ${facadeEntries} in ENTRIES`,
+      [...entryOf('npx tsx packages/engine/lint-engine-facade.ts').matchAll(/its (\w+) entries/g)].some((m) => m[1] !== words[facadeEntries])],
+    ['lint-advisory-expiry: a census the gate does not state',
+      [...entryOf('npx tsx packages/engine/lint-advisory-expiry.ts').matchAll(/(\d+) dates across (\d+)/g)].some((m) => !gateSrc5457('lint-advisory-expiry').includes(`${m[2]} files / ${m[1]} dates`))],
+    ['lint-component-docs: lint-advisory-expiry\'s marker LIMIT',
+      /continue-on-error/.test(entryOf('npx tsx packages/engine/lint-component-docs.ts')) && !/continue-on-error/.test(gateSrc5457('lint-component-docs'))],
+    ['tools/claude-md-freshness/mutations.sh: its header calls the CI wiring pending, though ci.yml runs it',
+      /Wiring it is #1123/.test(R('tools/claude-md-freshness/mutations.sh')) && /run: sh tools\/claude-md-freshness\/mutations\.sh/.test(R('.github/workflows/ci.yml'))],
+  ];
+  const found5457 = stale5457.filter(([, stale]) => stale).map(([what]) => what);
+  ok(facadeEntries >= 4 && entryOf('npx tsx packages/engine/lint-lever-sweep.ts') !== '' && found5457.length === 0,
+    `#5457 the gate reference and the freshness battery make no claim the code contradicts (${facadeEntries} facade entries; contradicted: ${found5457.join('; ') || 'none'})`);
 }
 
 // ---- #3472: prism3-build-ui says what it can't build, early, with a worked negative that isn't the adherence test's ----
