@@ -216,10 +216,13 @@ export const modeFamilyFaces = (font: readonly VarCollectionPlan[], text: TextSt
       // #5385: the mode's OWN cut. A text style binds a cut variable (`fontStyleVar`) that a custom mode can move (a
       // weight, an italic), so the cut in this mode is that variable's literal here; the style's baked `fontStyle` is
       // the default mode's, and stands in only where the variable is missing from this collection or aliases.
-      const cuts = new Set(bound.map((r) => {
+      // Both cuts, though (#5204 × #5385): the family row is written before the cut row, so when the family lands, a mode
+      // the apply just added still holds the default mode's cut, and the style re-resolves on that; the mode's own cut
+      // follows once the cut row is written. They differ wherever a mode moves a weight or sets italic.
+      const cuts = new Set(bound.flatMap((r) => {
         const sv = p.rows.find((x) => x.name === r.fontStyleVar);
         const v = sv?.valuesByMode[i];
-        return typeof v === 'string' && !sv?.aliasByMode[i] ? v : r.fontStyle;
+        return typeof v === 'string' && !sv?.aliasByMode[i] ? [v, r.fontStyle] : [r.fontStyle];
       }));
       for (const style of cuts) out.push({ family, style });
     });

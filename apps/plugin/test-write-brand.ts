@@ -409,10 +409,18 @@ const main = async () => {
     OLD.modeLevers = { ...OLD.modeLevers, 'brand-b': { ...OLD.modeLevers?.['brand-b'], families: { display: 'Urbanist', title: 'Urbanist' } } };
     const p = themePlans(OLD);
     const FAM = 'pds3/core/font/family/display';
-    const cuts = [...new Set(p.textPlan.filter((r) => r.fontFamilyVar === FAM).map((r) => r.fontStyle))];
+    // The cut Brand B's display resolves to IN ITS OWN MODE, typed from the input (#5204 × #5385): where Brand B sets display
+    // italic (`modeLevers['brand-b'].italicDefault`, the example's since #5204), each style's default-mode cut takes its
+    // italic, `Regular` → `Italic` and `Medium` → `Medium Italic`; otherwise the cut stays. `modeFamilyFaces` reads the
+    // mode's own cut variable since #5385, so the default mode's baked `fontStyle` alone was the wrong oracle here.
+    const italicThere = ((OLD.modeLevers?.['brand-b']?.italicDefault ?? []) as string[]).includes('display');
+    const own = (st: string): string => !italicThere ? st : st === 'Regular' ? 'Italic' : `${st} Italic`;
+    // Both are loaded: the default mode's cut, which Brand B's new mode still holds when the family row is written (the
+    // shim re-resolves in the mode written), and the mode's own cut, which follows with the cut row.
+    const cuts = [...new Set(p.textPlan.filter((r) => r.fontFamilyVar === FAM).flatMap((r) => [r.fontStyle, own(r.fontStyle)]))];
     const mine = modeFamilyFaces(p.fontPlan, p.textPlan).filter((x) => x.family === 'Urbanist');
     ok(cuts.length > 0 && cuts.every((st) => mine.some((x) => x.style === st)),
-      `#5376 I: modeFamilyFaces crosses Brand B's own display family with each display style's cut (${J(cuts)}, ${J(mine)})`);
+      `#5376 I: modeFamilyFaces crosses Brand B's own display family with each display style's cut and its cut in Brand B's mode${italicThere ? ' (italic there, #5204)' : ''} (${J(cuts)}, ${J(mine)})`);
     const f = new FileShim();
     f.faces = facesFor([prism3Alone(), OLD], cuts.map((style) => ({ family: 'Urbanist', style })));
     const r0 = await apply(prism3Alone(), f);
@@ -426,9 +434,10 @@ const main = async () => {
   // ── J  A CUSTOM MODE'S OWN CUT, NOT THE DEFAULT'S (#5385) ───────────────────────────────────────────────────────
   // A custom mode that moves a weight holds another cut in the bound cut variable (`core/font/style/…`), but the style's
   // baked cut is the default mode's. The mode's own family must be crossed with the mode's own cut, or Figma can refuse
-  // the write that re-resolves the bound styles. The shim checks only the baked cut (`file-shim.ts`), so this reads the
-  // plan: Brand B's display family on Urbanist, its `strong` weight moved to 500 (body/strong is Semi Bold by default).
-  // Mutation: `modeFamilyFaces` back to the style's baked `fontStyle` → `#5385 J: …`.
+  // the write that re-resolves the bound styles. The default's cut stays crossed too: a mode the apply just added still
+  // holds it when the family row is written (#5204 × #5385, arm I). This reads the plan: Brand B's display family on
+  // Urbanist, its `strong` weight moved to 500 (body/strong is Semi Bold by default).
+  // Mutation: `modeFamilyFaces` back to the style's baked `fontStyle` alone → `#5385 J: …`.
   console.log('J — a custom mode\'s family is crossed with that mode\'s own cut (#5385)');
   {
     const MOVED = oldPrism3() as BrandInput & Record<string, any>;
@@ -437,8 +446,8 @@ const main = async () => {
     const styleRow = p.fontPlan.flatMap((c) => c.rows).find((r) => /\/font\/style\/body\/strong$/.test(r.name))!;
     const own = new Set(styleRow.valuesByMode.map(String)), baked = p.textPlan.find((r) => r.fontStyleVar === styleRow.name)!.fontStyle;
     const mine = modeFamilyFaces(p.fontPlan, p.textPlan).filter((x) => x.family === 'Urbanist').map((x) => x.style);
-    ok(own.size === 2 && mine.includes('Medium') && !mine.includes(baked) && own.has(baked),
-      `#5385 J: Urbanist is crossed with Brand B's own Medium cut, not the default mode's ${baked} (cut variable ${J(styleRow.valuesByMode)}, crossed ${J(mine)})`);
+    ok(own.size === 2 && mine.includes('Medium') && own.has(baked),
+      `#5385 J: Urbanist is crossed with Brand B's own Medium cut, not the default mode's ${baked} alone (cut variable ${J(styleRow.valuesByMode)}, crossed ${J(mine)})`);
   }
 
   console.log(`\nplugin brand layer writer: ${failed === 0 ? 'ALL PASS' : `${failed} FAILED`} — ${executed} assertions executed`);

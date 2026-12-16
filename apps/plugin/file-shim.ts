@@ -145,11 +145,17 @@ export class FileShim {
         // #680: writing a family a text style is bound to makes the host re-resolve that style, and a face
         // not loaded IN THIS RUN throws. This is why every paste step preloads fonts: a `use_figma` call is
         // a fresh run (`runScript` clears `loaded`), so a face loaded by an earlier script does not count.
+        // The style is re-resolved IN THE MODE WRITTEN (#5204 × #5385): #5376's refusal came from a write to a custom mode,
+        // so the host resolves the style there, by that mode's value of its bound cut variable (`fontStyle`), a literal;
+        // the baked `fontName.style` (the default mode's) stands in where the cut is unbound or aliases in that mode.
         if (!alias && t === 'STRING') {
           for (const st of shim.styles.text) {
             if (st.boundVariables.fontFamily?.id !== this.id) continue;
-            const face = `${value}|${st.fontName.style}`;
-            if (!shim.loaded.has(face)) throw new Error(`in setValueForMode: Cannot write to node with unloaded font "${value} ${st.fontName.style}"`);
+            const cutVar = shim.vars.find((x: any) => x.id === (st.boundVariables.fontStyle as { id?: string } | undefined)?.id);
+            const inMode = cutVar?.valuesByMode?.[modeId];
+            const cut = typeof inMode === 'string' ? inMode : st.fontName.style;
+            const face = `${value}|${cut}`;
+            if (!shim.loaded.has(face)) throw new Error(`in setValueForMode: Cannot write to node with unloaded font "${value} ${cut}"`);
           }
         }
         this.valuesByMode[modeId] = value;
