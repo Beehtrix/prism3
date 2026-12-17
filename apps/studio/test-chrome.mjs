@@ -28729,7 +28729,7 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
       `${where}: #5210 the start window closed over the open drawer: the drawer is live and modal, the page under it still inert, focus in the drawer (${JSON.stringify(s2)})`);
     // #5210 (from #5200's review): the open drawer's own focus guard, `trapTab`, reached by a test arm, once the check
     // has answered and the Queue holds its rows. (While it reads "Checking the file…", Tab leaves the drawer, a separate
-    // defect: `focusables` counts the roving tabs' tabindex -1 stops, so the guard misses its last end. Filed as #5248.)
+    // defect, #5248, now fixed and held by its own arm below: `focusables` counted the roving tabs' tabindex -1 stops.)
     await postMsg(page, U_FILE);
     await postMsg(page, U_CHECK);
     await hooks.need(page, '[data-p3="update-drawer"] .p3-upd-pick', WAIT);
@@ -28743,6 +28743,48 @@ for (const [theme, w] of [['light', 1280], ['dark', 1280], ['light', 380]]) {
     const s4 = await both();
     ok(!s4.drawer && s4.pageInert === false && s4.focus === 'page',
       `${where}: #5210 Escape then closes the drawer and the page is live again, no hold left behind (${JSON.stringify(s4)})`);
+    ok(errors.length === 0, `${where}: 0 console errors${errors.length ? ` — ${errors.slice(0, 2).join(' | ')}` : ''}`);
+  } catch (e) {
+    ok(false, `${where}: the case stopped at "${step}" — ${stopped(e)}`);
+  } finally { await ctx.close(); }
+}
+// #5248: the drawer's Tab trap while it reads "Checking the file…". Its last controls are then the tab row, a roving
+// tabindex: the Queue tab is a stop, Clean up and History are tabindex -1 and Tab never lands on them. Before #5248
+// `focusables` (`dom.ts`) counted those two, so `trapTab` took History for the last end, never wrapped at the Queue tab,
+// and Tab left the drawer for the body, where Escape no longer reached it. The stops are typed here from the drawer's
+// head and tab row as drawn while it checks (the collapse button, then the Queue tab), never read from `focusables`
+// (docs/34). MUTATION (#5248, after a `wip:` commit): `focusables`' `n.tabIndex >= 0` filter dropped → `#5248 Tab …`
+// and `#5248 Shift+Tab …`, each by name.
+for (const [theme, w] of [['light', 1280], ['dark', 380]]) {
+  const where = `5248 figma ${theme} ${w}`;
+  const { ctx, page, errors } = await open({ host: 'figma', theme, w, h: w === 380 ? 760 : 900 });
+  let step = 'open, checking';
+  try {
+    // No file read is answered, so the drawer stays on "Checking the file…".
+    await hooks.click(page.locator('[data-p3="update-file"]'));
+    await hooks.need(page, '[data-p3="update-drawer"] [data-p3="update-checking"]', WAIT);
+    await settle(page);
+    const stop = () => page.evaluate(() => {
+      const d = document.querySelector('[data-p3="update-drawer"]'), a = document.activeElement;
+      return !a || a === document.body ? 'body' : d?.contains(a) ? (a.dataset.key ?? a.getAttribute('data-p3') ?? a.tagName) : 'page';
+    });
+    const walk = async (key) => { const out = []; for (let i = 0; i < 6; i++) { await page.keyboard.press(key); out.push(await stop()); } return out; };
+    const want = ['collapse', 'tab=queue', 'collapse', 'tab=queue', 'collapse', 'tab=queue'];
+    step = 'Tab';
+    await page.locator('[data-p3="update-tab-queue"]').focus();
+    const fwd = await walk('Tab');
+    ok(JSON.stringify(fwd) === JSON.stringify(want),
+      `${where}: #5248 Tab stays in the drawer while it reads "Checking the file…": from the Queue tab it wraps to the collapse button, 6 presses alternate collapse, Queue tab (${JSON.stringify(fwd)})`);
+    step = 'Shift+Tab';
+    await page.locator('[data-p3="update-tab-queue"]').focus();
+    const back = await walk('Shift+Tab');
+    ok(JSON.stringify(back) === JSON.stringify(want),
+      `${where}: #5248 Shift+Tab stays in the drawer while it reads "Checking the file…": from the collapse button it wraps to the Queue tab, 6 presses alternate (${JSON.stringify(back)})`);
+    step = 'Escape';
+    await page.keyboard.press('Escape');
+    await settle(page);
+    const gone = await page.evaluate(() => !document.querySelector('[data-p3="update-drawer"]'));
+    ok(gone, `${where}: #5248 Escape still closes the checking drawer after the Tab presses (${gone})`);
     ok(errors.length === 0, `${where}: 0 console errors${errors.length ? ` — ${errors.slice(0, 2).join(' | ')}` : ''}`);
   } catch (e) {
     ok(false, `${where}: the case stopped at "${step}" — ${stopped(e)}`);
