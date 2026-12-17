@@ -610,9 +610,12 @@ export const dryRunSet = (defId: string, plans: AnatomyPlan[], read: HostSetView
   let layerMap = new Map<string, string>();
   try { layerMap = partRenames(defId, ledger); } catch (err) { blockers.push((err as Error).message); }
   const planned = new Map<string, AnatomyPlan>();
+  // #5436: the empty coordinate is a member only as the ONE member of a def with no axes (Scrim). Beside any other
+  // member it names no variant, so it is refused as before.
+  const lone = plans.length === 1 && planComponentName(plans[0]!) === '';
   for (const p of plans) {
     const k = coordKey(planComponentName(p));
-    if (k === null) { blockers.push(`Prism3 names a variant that is not a coordinate: ${planComponentName(p)}`); continue; }
+    if (k === null || (k === '' && !lone)) { blockers.push(`Prism3 names a variant that is not a coordinate: ${planComponentName(p)}`); continue; }
     planned.set(k, p);
   }
   const planAxes = [...new Set([...planned.keys()].flatMap((k) => coordPairs(k).map(([a]) => a)))].sort();
