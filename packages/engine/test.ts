@@ -35415,11 +35415,12 @@ arm: {
     const file = join(refOut, 'ref-legacy.component-contracts.json');
     const ex = readdirSync(refOut).includes('ref-legacy.component-contracts.json') ? JSON.parse(readFileSync(file, 'utf8')) : {};
     const s = ex.brand?.settings ?? {};
+    // Only settings where the reference brand differs from the brand-neutral export: its density equals the neutral
+    // default, so a density row could not tell the two apart (review of #5478).
     const want: Array<[string, unknown, unknown]> = [
       ['outlineInteraction', refTheme.outlineInteraction, 'overlay-neutral'],
       ['radioDot', refTheme.radioDot, 50],
       ['raisedSurface', refTheme.raisedSurface, 'card'],
-      ['density', refTheme.dims.density, undefined],
     ];
     const wrong = want.filter(([k, v, neutral]) => s[k] !== v || v === neutral).map(([k, v]) => `${k} ${JSON.stringify(s[k])} (want ${JSON.stringify(v)})`);
     ok(r.status === 0 && ex.brand?.id === 'ref-legacy' && ex.brand?.root === refTheme.root && wrong.length === 0 && Object.keys(ex.components ?? {}).length > 0,

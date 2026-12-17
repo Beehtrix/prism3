@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { HANDSHAKE_PROBES, MCP_SERVERS } from './mcp-handshake-probes';
+import { refLegacyTheme } from './ref-legacy-fixture';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const V = 'io.modelcontextprotocol/protocolVersion';
@@ -1099,6 +1100,24 @@ await new Promise((r) => setTimeout(r, 3000));
   ok(!gc.isError && view.brand?.id === 'ref-legacy' && view.brand?.root === 'refds' && JSON.stringify(view.brand?.modes) === JSON.stringify(REF_MODES)
     && colorRefs.length >= 10 && otherRefs.length >= 5 && wrong.length === 0,
     `#4637: get_component resolves the button for the reference brand by its id, and every value matches its committed tokens: ${colorRefs.length} colors in ${REF_MODES.length} modes and ${otherRefs.length} other tokens (brand ${JSON.stringify(view.brand ?? null)}; wrong: ${wrong.slice(0, 4).join('; ') || 'none'}${wrong.length > 4 ? ` and ${wrong.length - 4} more` : ''})`);
+
+  // #4637 (review of #5478, should-fix 1): the view is resolved with the reference brand's own settings, not only its
+  // values. The values arm above cannot see it, because the brand-neutral overlay roles exist in the reference tree too.
+  // The oracle is the reference THEME's outline interaction, and a map typed here from what each setting binds on a
+  // button's hover and press, never read off the export. BY-NAME MUTATION: in `mcp-components.ts`, resolve the reference
+  // brand with `{}` in place of `{ theme: brand.theme }` → this arm fails (it binds `overlay.*`).
+  {
+    const OUTLINE_REFS: Record<string, { want: RegExp; not: RegExp }> = {
+      'opaque-fill': { want: /^color\.interactive\.[a-z-]+\.hover-fill\.(hover|pressed)$/, not: /^color\.interactive\.[a-z-]+\.overlay\./ },
+      'overlay-neutral': { want: /^color\.interactive\.[a-z-]+\.overlay\.(hover|pressed)$/, not: /^color\.interactive\.[a-z-]+\.hover-fill\./ },
+    };
+    const setting = refLegacyTheme().outlineInteraction;
+    const rule = OUTLINE_REFS[setting];
+    const refs = Object.keys(values);
+    const want = rule ? refs.filter((r) => rule.want.test(r)) : [], stray = rule ? refs.filter((r) => rule.not.test(r)) : [];
+    ok(!gc.isError && setting === 'opaque-fill' && want.length >= 2 && stray.length === 0,
+      `#4637: get_component resolves the reference brand's button with its own outline interaction (${setting}): the hover and press bind ${want.join(', ') || 'nothing of it'}, and no ${setting === 'opaque-fill' ? 'overlay' : 'hover-fill'} role (stray: ${stray.join(', ') || 'none'})`);
+  }
 
   const other = await server.callJson('score_consumption', { brand: 'aurora', refs: [] });
   const otherGet = await server.callJson('get_component', { id: 'button', brand: 'not-a-brand' });

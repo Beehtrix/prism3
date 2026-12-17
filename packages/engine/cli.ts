@@ -32,7 +32,7 @@
  * Exit codes: 0 = clean; 1 = schema violation, a broken alias, or a failed mode
  * contrast contract (so it fails CI). Errors print a readable diagnosis.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
 import { Theme, brandTheme } from './theme';
@@ -227,7 +227,10 @@ const main = () => {
   // ---- #4637 (owner decision B): the reference brand by its id, which has no brief ----
   // Its tokens are committed, so the only thing written is its component specs, from the theme its committed measurement
   // builds. A file that happens to be named `ref-legacy` is still read as a brief.
-  if (designPath === REFERENCE_BRAND && !existsSync(resolve(process.cwd(), designPath))) {
+  // The reference brand's id, unless a FILE of that name is there: a directory named `ref-legacy` (as under `reference/`)
+  // is not a brief, so it does not take the brief path (review of #5478).
+  const isFile = (p: string): boolean => { try { return statSync(p).isFile(); } catch { return false; } };
+  if (designPath === REFERENCE_BRAND && !isFile(resolve(process.cwd(), designPath))) {
     // DRAFT (#4637)
     if (!componentSpecs || fidelity || css || webThemes.shadcn || webThemes.tailwind) return fail(`'${REFERENCE_BRAND}' is the reference brand, which has no brief: cli.ts writes only its component specs, with --component-specs. Its tokens are committed as packages/engine/out/${REFERENCE_BRAND}.*`);
     try { mkdirSync(resolvedOut, { recursive: true }); }
