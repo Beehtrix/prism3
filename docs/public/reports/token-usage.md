@@ -2078,7 +2078,7 @@ Type: color. Bound by 1 component(s).
 
 | Component | Keys | Part | Where |
 |---|---|---|---|
-| scrim | `fill` | backdrop | every member (1 of 1) |
+| scrim | `fill` | surface | every member (1 of 1) |
 
 ### `color.text.danger`
 
@@ -2344,7 +2344,7 @@ Type: dimension. Bound by 4 component(s).
 |---|---|---|---|
 | divider | `horizontal.false.width`, `horizontal.true.width` | container | orientation: horizontal (8 of 14) |
 | image | `nominal-side` | frame | every member (28 of 28) |
-| scrim | `nominal-side` | backdrop | every member (1 of 1) |
+| scrim | `nominal-side` | surface | every member (1 of 1) |
 | veil | `nominal-side` | wash | every member (30 of 30) |
 
 ### `control.size.lg.dot`

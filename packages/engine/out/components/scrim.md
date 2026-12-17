@@ -17,7 +17,7 @@ The backdrop behind a modal layer: a dialog, a bottom sheet or a side panel. It 
 
 ## Anatomy
 
-1. **Backdrop** — The backdrop itself: one box, one fill, no children, no border and no radius. It fills the screen in use, so its standalone size is nominal and a designer resizes it.
+1. **Surface** — The backdrop itself: one box, one fill, no children, no border and no radius. It fills the screen in use, so its standalone size is nominal and a designer resizes it.
 
 ## Usage guidelines
 
@@ -71,7 +71,7 @@ Generated from the plan that builds the design-file component: 1 member. Values 
 
 | Part | Kind | In |
 | --- | --- | --- |
-| `backdrop` | frame | every member |
+| `surface` | frame | every member |
 
 ### Spacing and size
 
@@ -83,7 +83,7 @@ Keyed by nothing: one row covers every member.
 
 | Part | Padding | Gap | Height | Width | Min width | Other |
 | --- | --- | --- | --- | --- | --- | --- |
-| `backdrop` | — | — | `container.narrow` | `container.narrow` | — | — |
+| `surface` | — | — | `container.narrow` | `container.narrow` | — | — |
 
 ### Color
 
@@ -93,7 +93,7 @@ Keyed by nothing: one row covers every member.
 
 | Part | Fill | Stroke | Ink | Icon |
 | --- | --- | --- | --- | --- |
-| `backdrop` | `color.scrim.default` | — | — | — |
+| `surface` | `color.scrim.default` | — | — | — |
 
 ---
 

@@ -17311,7 +17311,7 @@
             "fill"
           ],
           "parts": {
-            "backdrop": {
+            "surface": {
               "members": 1,
               "where": {}
             }
@@ -18993,7 +18993,7 @@
             "nominal-side"
           ],
           "parts": {
-            "backdrop": {
+            "surface": {
               "members": 1,
               "where": {}
             }

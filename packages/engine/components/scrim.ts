@@ -63,9 +63,9 @@ export const scrim: ComponentDef = {
   },
 
   anatomy: {
-    root: 'backdrop',
+    root: 'surface',
     parts: {
-      backdrop: {
+      surface: {
         kind: 'box',
         // `target` because the schema requires exactly one and a one-part anatomy has one candidate, as Veil's wash
         // does. The scrim's click is the dialog's dismissal, handled by the dialog.
