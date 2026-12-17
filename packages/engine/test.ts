@@ -10618,6 +10618,13 @@ const tBrand = (id: string, ty: any) => brandTheme({ id, primary: { l: 0.5, c: 0
     && !!inter && inter.filter((c) => c.italic).length === 9 && JSON.stringify(knownCutsOf('clash display ')) === JSON.stringify(clash),
     `#5346 no italic: Clash Display's cuts are its six weights, all upright, and an italic asks for the upright cut (got ${JSON.stringify(clash)})`);
 
+  // #5370: Manrope and Space Grotesk ship no italic either (Google Fonts lists upright weights only), so each reports its
+  // weights upright only. Mutation: remove either from `NO_ITALIC` → this arm fails.
+  const mr = knownCutsOf('Manrope'), sg = knownCutsOf('space grotesk');
+  ok(!!mr && mr.length === 7 && mr.every((c) => !c.italic) && !!sg && sg.length === 5 && sg.every((c) => !c.italic)
+    && JSON.stringify(nearestCut(sg, 500, true)) === JSON.stringify({ weight: 500, italic: false }),
+    `#5370 no italic: Manrope (7 weights) and Space Grotesk (5) report upright cuts only (got ${mr?.length}, ${sg?.length}, italic ${[...(mr ?? []), ...(sg ?? [])].filter((c) => c.italic).length})`);
+
   // THE LITERAL: label's `emphasis` (600) on Helvetica (400, 700) moves to 700; with `strong` at 800 no role is 700.
   const lit = tryBrand('w5224-literal', { families: { label: 'Helvetica' }, weightRoles: { strong: 800 } });
   ok(fw(lit, ['label', 'md', 'emphasis']) === 700
@@ -12554,6 +12561,25 @@ ok(tBrand('eb', {}).typography.composites.find((c) => c.group === 'eyebrow')?.te
     `#5321 a repeated key carries its line as a field too, its words unchanged (got ${JSON.stringify(dup5321 && { line: dup5321.frontmatterLine, unlocated: dup5321.unlocated })})`);
   const proto5321 = err5321('id: x\n__proto__: 1');
   ok(proto5321?.frontmatterLine === 2 && !/line/.test(proto5321.unlocated), '#5321 a prototype key carries its line as a field too');
+}
+// #5358: a refusal's line is the file's own line (the opening `---` is line 1), in both dialects.
+{
+  const errOf = (f: () => unknown): DesignMdError | null => { try { f(); return null; } catch (e) { return e instanceof DesignMdError ? e : null; } };
+  const dup = errOf(() => parseDesignMd('---\nid: x\nid: y\n---\n'));
+  ok(dup?.frontmatterLine === 3 && /at line 3\b/.test(dup.message), `#5358 a repeated key in design.md names the file's line 3 (got ${dup?.frontmatterLine}: ${dup?.message})`);
+  const std = errOf(() => parseStandardDesignMd('---\nname: x\nname: y\ncolors:\n  a: "#fff"\n---\n'));
+  ok(std?.frontmatterLine === 3, `#5358 the standard dialect counts from the file's first line too (got ${std?.frontmatterLine})`);
+  const bad = errOf(() => parseDesignMd('---\nid: x\nneutral:\n  hue: 200\n   chroma: 0.01\n---\n'));
+  ok(bad?.frontmatterLine === 5 && /^design\.md: line 5:/.test(bad.message), `#5358 a misindented line names the file's line 5 (got ${bad?.message})`);
+}
+// #5325: the validator reads `anyOf`; an outlineHoverFill mode with neither hover nor sets is refused at the schema step.
+{
+  const base = readExampleBrand('./examples/harbor.design.md');
+  const withMode = (m: unknown) => ({ ...base, outlineHoverFill: { light: m } });
+  const errs = validateBrandInput(withMode({}) as any);
+  ok(errs.some((x: string) => /outlineHoverFill\.light needs one of: 'hover' or 'sets'/.test(x)), `#5325 validate_brand refuses an outlineHoverFill mode with neither hover nor sets (got ${JSON.stringify(errs)})`);
+  ok(validateBrandInput(withMode({ hover: 'neutral.100' }) as any).length === 0, '#5325 a mode with hover passes');
+  ok(validateBrandInput(withMode({ sets: {} }) as any).filter((x: string) => /needs one of/.test(x)).length === 0, '#5325 a mode with sets passes the anyOf');
 }
 // (2) parseDesignMd — frontmatter/prose split; a missing fence is an error.
 {
@@ -43962,6 +43988,33 @@ arm: {
   const studioLine = gatesRef.slice(gatesRef.indexOf('npm run test         -w @prism3/studio'), gatesRef.indexOf('npm run build        -w @prism3/studio'));
   ok(JSON.parse(R('apps/studio/package.json')).scripts.test.includes('run-suites') && studioLine.includes('suites.json') && !/the provenance model \(#722\)/.test(studioLine),
     '#4203 the gate reference: studio `npm run test` is described as the suites.json run, not the provenance test file');
+  // #5457: gate-reference entries that contradicted their gate, and a header that called its own CI wiring pending.
+  // Each claim is held against the code fact that makes it false, never against the header's prose.
+  const entryOf = (cmd: string) => { const h = gatesRef.indexOf(`### \`${cmd}\``); return h < 0 ? '' : gatesRef.slice(h, gatesRef.indexOf('\n### ', h + 1)); };
+  const gateSrc5457 = (g: string) => R(`packages/engine/${g}.ts`);
+  const facadeEntries = [...(gateSrc5457('lint-engine-facade').match(/const ENTRIES: Record<string, string> = \{([\s\S]*?)\};/)?.[1] ?? '').matchAll(/^\s*'@prism3\/engine[^']*':/gm)].length;
+  const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  const stale5457: [string, boolean][] = [
+    ['lint-ratio-truth: translucent overlays unverified, though it recomputes ink-on-composite',
+      /overlays are unverified/.test(entryOf('npx tsx packages/engine/lint-ratio-truth.ts')) && /r\.model === 'ink-on-composite'/.test(gateSrc5457('lint-ratio-truth'))],
+    ['lint-lineheight-bake: no line-height variable, though the emission has them',
+      /no line-height (Figma )?variable (exists|is even emitted)/.test(entryOf('npx tsx packages/engine/lint-lineheight-bake.ts')) && /font\/line-height\//.test(R('packages/engine/out/figma/prism3/text-spacing.json'))],
+    ['lint-cut-binding: a FONT_STYLE-scoped cut, though the gate holds the scopes to []',
+      /FONT_STYLE/.test(entryOf('npx tsx packages/engine/lint-cut-binding.ts')) && /JSON\.stringify\(v\.scopes\) !== '\[\]'/.test(gateSrc5457('lint-cut-binding'))],
+    ['lint-lever-sweep: sliders not swept, though SWEPT_CONTROLS has slider',
+      /Not swept: sliders/.test(entryOf('npx tsx packages/engine/lint-lever-sweep.ts')) && /SWEPT_CONTROLS[^=]*= \[[^\]]*'slider'/.test(gateSrc5457('lint-lever-sweep'))],
+    [`lint-engine-facade: an entry count other than the ${facadeEntries} in ENTRIES`,
+      [...entryOf('npx tsx packages/engine/lint-engine-facade.ts').matchAll(/its (\w+) entries/g)].some((m) => m[1] !== words[facadeEntries])],
+    ['lint-advisory-expiry: a census the gate does not state',
+      [...entryOf('npx tsx packages/engine/lint-advisory-expiry.ts').matchAll(/(\d+) dates across (\d+)/g)].some((m) => !gateSrc5457('lint-advisory-expiry').includes(`${m[2]} files / ${m[1]} dates`))],
+    ['lint-component-docs: lint-advisory-expiry\'s marker LIMIT',
+      /continue-on-error/.test(entryOf('npx tsx packages/engine/lint-component-docs.ts')) && !/continue-on-error/.test(gateSrc5457('lint-component-docs'))],
+    ['tools/claude-md-freshness/mutations.sh: its header calls the CI wiring pending, though ci.yml runs it',
+      /Wiring it is #1123/.test(R('tools/claude-md-freshness/mutations.sh')) && /run: sh tools\/claude-md-freshness\/mutations\.sh/.test(R('.github/workflows/ci.yml'))],
+  ];
+  const found5457 = stale5457.filter(([, stale]) => stale).map(([what]) => what);
+  ok(facadeEntries >= 4 && entryOf('npx tsx packages/engine/lint-lever-sweep.ts') !== '' && found5457.length === 0,
+    `#5457 the gate reference and the freshness battery make no claim the code contradicts (${facadeEntries} facade entries; contradicted: ${found5457.join('; ') || 'none'})`);
 }
 
 // ---- #3472: prism3-build-ui says what it can't build, early, with a worked negative that isn't the adherence test's ----
