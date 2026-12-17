@@ -303,11 +303,10 @@ input[type=color]::-moz-color-swatch{border:none;border-radius:inherit}
    from the preset its track names (preview/sections/motion-stage.ts). These rules are layout only, never a timing. */
 .mo-toolbar .p3-mo-preset{min-width:min(120px,100%)}
 /* #5286: in a narrow ground (the plugin's 380 floor leaves it about 160px), a speed or preset control wraps its label and
-   select, and the select narrows to the ground. Only there: on a wide ground the toolbar keeps the control on one line, with
-   Play on the select's middle (#4188). */
+   select onto two lines. Only there: on a wide ground the toolbar keeps the control on one line, with Play on the select's
+   middle (#4188). */
 @container sg-ground (max-width:319px){
   .mo-slowmo{flex-wrap:wrap;max-width:100%;min-width:0}
-  .mo-slowmo>select.p3-select{max-width:100%}
 }
 .dm-block .mo-toolbar:has(.p3-mo-preset){flex-wrap:wrap}
 .mo-toolbar .mo-slowmo{white-space:nowrap}
