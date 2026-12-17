@@ -8,6 +8,7 @@
 ### How it is held
 
 - `test:chrome` section `4992` has a new arm, `5248 figma light 1280` and `5248 figma dark 380`. It opens the drawer and answers no file read, so it stays on "Checking the file…". It then presses Tab six times from the Queue tab and Shift+Tab six times from it, and expects the stops `collapse`, `tab=queue`, alternating. The stops are typed in the test from the drawer's head and tab row. On `main` the arm fails by name: Tab reads `body, collapse, tab=queue, body, …` and Shift+Tab reads `collapse, tab=history, tab=queue, …`. Dropping the `n.tabIndex >= 0` filter fails both arms by name.
+- The issue asked for an arm per window. The start window, its guard and the drawer with rows already had Tab arms. The report dialog (section `2069`) and the collisions list (section `1909`) had none, so each now presses Tab ten times and Shift+Tab ten times, and checks that focus stays in the window after every press. They expect only that, and never read the trap's list. Dropping `trapTab`'s wrap at the last end fails both by name.
 - #5210's arm already tabbed through the drawer, but only after the check had answered, when the Queue's rows give it later stops. Its comment now points here.
 
 ### Traps for whoever re-verifies
