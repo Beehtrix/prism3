@@ -25464,6 +25464,16 @@ if (runs('1909')) {
     await hooks.need(page, '[data-p3="collisions-dialog"]', WAIT);
     const picks2 = await page.evaluate(() => [...document.querySelectorAll('[data-p3="collisions-choice"]')].map((n) => n.value));
     ok(picks2.every((v) => v === ''), `#1909 ${where}: the next refusal starts with no choices (nothing is remembered) (${JSON.stringify(picks2)})`);
+    step = 'Tab stays';
+    // #5248: the window's Tab trap (`trapTab` over `focusables`, shared by every modal window), walked both ways past its
+    // last stop. Expected only that focus stays in the window, never read from the list. MUTATION: `trapTab`'s wrap at the
+    // last end dropped → this arm, by name.
+    const walk5248 = [];
+    for (const k of [...Array(10).fill('Tab'), ...Array(10).fill('Shift+Tab')]) {
+      await page.keyboard.press(k);
+      walk5248.push(await page.evaluate(() => !!document.activeElement?.closest('[data-p3="collisions-dialog"]')));
+    }
+    ok(walk5248.every(Boolean), `#5248 ${where}: Tab and Shift+Tab stay in the collisions list, 10 presses each (${walk5248.map(Number).join('')})`);
     step = 'escape';
     await page.keyboard.press('Escape');
     await settle(page);
@@ -25556,6 +25566,16 @@ if (runs('2069')) {
     const t1 = await page.evaluate(() => document.querySelector('[data-p3="report-text"]')?.value ?? '');
     ok(t1.includes('### Brand settings (included by the reporter)') && t1.includes('pds3/color/background/primary'), `#2069 ${where}: ticked, the brand's settings join the report as they are`);
     await (SHOTS ? page.screenshot({ path: join(SHOTS, 's2069-plugin-light-1280-report.png') }) : null);
+    step = 'Tab stays';
+    // #5248: the window's Tab trap (`trapTab` over `focusables`, shared by every modal window), walked both ways past its
+    // last stop. Expected only that focus stays in the window, never read from the list. MUTATION: `trapTab`'s wrap at the
+    // last end dropped → this arm, by name.
+    const walk5248 = [];
+    for (const k of [...Array(10).fill('Tab'), ...Array(10).fill('Shift+Tab')]) {
+      await page.keyboard.press(k);
+      walk5248.push(await page.evaluate(() => !!document.activeElement?.closest('[data-p3="report-dialog"]')));
+    }
+    ok(walk5248.every(Boolean), `#5248 ${where}: Tab and Shift+Tab stay in the report dialog, 10 presses each (${walk5248.map(Number).join('')})`);
     step = 'open issue';
     // The owner (2026-11-17): the issue opens with the title and a body that only asks for the report, which the panel
     // puts on the clipboard (stubbed here to read it). MUTATION: the report given back to `issueUrl` as its body →
