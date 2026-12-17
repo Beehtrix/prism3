@@ -1,7 +1,23 @@
-## (2026-12-16) — Studio's Text rows follow the brand's Text button hover (#5480)
+## (2026-12-16) — Text button hover moves to Color › Interactive, and its Text rows follow it (#5480)
 
-**What changed.** Studio's Interactive preview drew the text button with the outline wash at hover and pressed for every brand. The engine keys that wash only under `buttonTextHover: fill` (Components › Button › Text hover, #2324). Under `text`, the default, a file built from the same brand changes only the ink. The shared `interactiveSection` (`apps/studio/src/preview/sections/interactive.ts`) now takes the setting as `textHover`. Its Text and Inverse text rows draw the outline wash at hover and pressed only under `fill`, and never a fill at rest. Its three callers (the Style guide, Color › Interactive, Color › Contrast) pass the brand's value. On the Interactive card, the line under No hover fill names text buttons only under `fill`; the `text` line is DRAFT (#5480).
+**What changed.**
+- **The preview.** Studio drew the text button with the outline wash at hover and pressed for every brand. The engine keys that wash only under `buttonTextHover: fill` (#2324); under `text`, the default, a file built from the same brand changes only the ink. The shared `interactiveSection` (`apps/studio/src/preview/sections/interactive.ts`) now takes the setting as `textHover`. Its Text and Inverse text rows draw the outline wash at hover and pressed only under `fill`, and never a fill at rest. Its three callers (the Style guide, Color › Interactive, Color › Contrast) pass the brand's value.
+- **The control (owner decision, option 1).** Text button hover moves from Components › Button into Color › Interactive's settings card, under Hover fill and Wash opacity. The card that draws outline and text hover now owns both, so its title, lines and preview always agree with the one control. It is still one lever, `buttonTextHover`, with no engine change.
+- **The copy, all DRAFT (#5480).**
+  - Each set's hover group is titled "Outline & text hover" under Fill and "Outline hover" under Text & icon only.
+  - The line under No hover fill names text buttons only under Fill.
+  - Components' read-only line is now "Outline and text hover", with both settings as its value, and still opens Color › Interactive.
+  - The group's `data-group` key stays "Outline & text hover" whatever its title says, so its selectors don't move with the copy.
 
-**Left as it was on purpose.** The group title "Outline & text hover" stays as is. Q3116.3 A has it always titled that, so moving it is Q5480.1 B on the PR.
+**Test.** test:chrome section `5480` (shard 1) runs these checks:
+- It checks that Components no longer offers the control, and that it sits in the Interactive settings card.
+- On boot it requires no bound or painted fill on any Text or Inverse text row.
+- It picks Fill there and requires each Text row's hover and pressed fill to be the Outline row's own.
+- It reads the group title under both settings, then sets Hover fill to None and reads the line under both, against the DRAFT strings typed in the test.
 
-**Test.** test:chrome section `5480` (shard 1) boots on the default, reads every Text and Inverse text row's bound fill and paint, and requires none at any state. It then picks Fill on Components › Button and requires each Text row's hover and pressed fill to be the Outline row's own, still none at rest. The expectation reads the persisted setting and the Outline row, never the Text row. Section 19's Text-row and Inverse-text expectations, typed before the preview followed the setting, now expect no wash under the default (`DEFAULT_TEXT_WASH`). Mutation: drawing the Text rows' wash again regardless of the setting fails `#5480 under Text button hover "text", the preview's Text rows draw no fill at rest, hover or pressed` by name.
+The lever lists in sections 19, 19b and 26, the #2844 count (five Button options), section 30's heading audit and test:smoke's Components chip table follow the move.
+
+**Mutations.**
+- Drawing the Text rows' wash regardless of the setting fails `#5480 under Text button hover "text", the preview's Text rows draw no fill …` by name.
+- Reviewer B's M2, the old "Outline and text buttons…" line under every setting, fails `#5480 under Hover fill None and Text button hover "text", every set's line reads …` by name.
+- A fixed "Outline & text hover" title fails `#5480 under "text", every set's hover group is titled "Outline hover"`.
