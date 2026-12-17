@@ -29,6 +29,7 @@
  */
 import { componentDefs } from './components/index';
 import { figmaAnatomySet, planSetProperties } from './anatomy-figma';
+import { isEntry } from './entry-point';
 import { booleanFigmaName, booleanPartsOf, swapFigmaName, swapPart, textFigmaName, type ComponentDef } from './component-schema';
 
 const SWAP_TARGET = 'placeholder';
@@ -87,8 +88,7 @@ export const orderFailures = (id: string, listed: readonly { name: string; type:
   return bad;
 };
 
-const isMain = process.argv[1]?.endsWith('lint-property-order.ts');
-if (isMain) {
+if (isEntry(import.meta.url)) {
   const failures: string[] = [];
   let sets = 0, children = 0;
   for (const def of componentDefs) {
