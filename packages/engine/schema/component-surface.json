@@ -907,19 +907,17 @@
       "properties": []
     },
     "slider": {
-      "members": 30,
-      "sha256": "cba79f98a98b95eb2d0fecb7d4f01b1911fecb9af98f2b96c73330ddd684c953",
+      "members": 120,
+      "sha256": "902c0e1b5cdce9a20afbec294a3ae82beb49d604d5dedca852c6cc3830bcecb9",
       "properties": [
         "inputs:BOOLEAN",
-        "label:BOOLEAN",
         "max label:TEXT",
         "message:BOOLEAN",
         "milestone:TEXT",
         "milestones:BOOLEAN",
         "min label:TEXT",
         "range text:TEXT",
-        "value text:TEXT",
-        "value:BOOLEAN"
+        "value text:TEXT"
       ]
     },
     "code-input-cell": {
