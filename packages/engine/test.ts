@@ -18623,12 +18623,10 @@ arm: {
     ok(notPrefix.length === 0, `MCP: every inline schema description is a non-empty prefix of the file's full text (not: ${notPrefix.slice(0, 5).join(', ') || 'none'})`);
     ok(midSentence.length === 0, `MCP: every inline schema summary is the full text or ends at a "." the full text follows with whitespace — never cut mid-word (cut: ${midSentence.slice(0, 5).join(', ') || 'none'})`);
     ok(tooLong.length === 0, `MCP: every inline schema description summary is at most 200 chars — split a longer first sentence (over: ${tooLong.join(', ') || 'none'})`);
-    // Literal summaries: a status tag carries on to the first real sentence, and `e.g.` / `mobile?` are
-    // not sentence ends.
-    // The exemplar was radiusHairline until #2053 retired it; its description no longer opens with a tag-only
-    // sentence, so the tag-carry case moved to strictInteractiveContrast, which still does.
-    ok(inline?.properties?.strictInteractiveContrast?.description === "OPTIONAL, OPT-IN (off by default). Off keeps primary's vivid brand ink on the inverse filled button (AA at rest; transient hover/pressed an accepted exemption).",
-      `MCP: strictInteractiveContrast's inline summary is its tag plus first sentence (got: ${inline?.properties?.strictInteractiveContrast?.description})`);
+    // Literal summaries: a summary is the first sentence, and `e.g.` / `mobile?` are not sentence ends.
+    // strictInteractiveContrast opened with a tag-only sentence until #5340 removed the last status tags.
+    ok(inline?.properties?.strictInteractiveContrast?.description === "Off keeps primary's vivid brand ink on the inverse filled button (AA at rest; transient hover/pressed an accepted exemption).",
+      `MCP: strictInteractiveContrast's inline summary is its first sentence (got: ${inline?.properties?.strictInteractiveContrast?.description})`);
     ok(inline?.properties?.id?.description === "Brand identifier (e.g. 'aurora').",
       `MCP: an \`e.g.\` does not end a summary (got: ${inline?.properties?.id?.description})`);
     // sizeOverrides sits under optional `typography`, so since 2026-11-21 its description is no longer inline;
@@ -18657,6 +18655,20 @@ arm: {
     walk5324(JSON.parse(schemaRaw5323), '');
     ok(optionalPrefixed5324.length === 0,
       `#5324 no description in schema/theme-schema.json opens with "OPTIONAL." (found ${optionalPrefixed5324.length}: ${optionalPrefixed5324.slice(0, 5).join(', ') || 'none'})`);
+    // #5340: nor with any other status tag (`OPTIONAL (Phase …).`, `OPTIONAL, OPT-IN (…).`, `OPTIONAL — …`). The summarizer
+    // no longer skips a tag, so one would be served as a field's whole inline summary.
+    const statusTagged5340: string[] = [];
+    const walk5340 = (node: any, path: string): void => {
+      if (Array.isArray(node)) { node.forEach((v, i) => walk5340(v, `${path}/${i}`)); return; }
+      if (node === null || typeof node !== 'object') return;
+      for (const [k, v] of Object.entries(node)) {
+        if (k === 'description' && typeof v === 'string' && /^(?:OPTIONAL|OPT-IN)\b/.test(v)) statusTagged5340.push(path);
+        else walk5340(v, `${path}/${k}`);
+      }
+    };
+    walk5340(JSON.parse(schemaRaw5323), '');
+    ok(statusTagged5340.length === 0,
+      `#5340 no description in schema/theme-schema.json opens with a status tag, OPTIONAL or OPT-IN (found ${statusTagged5340.length}: ${statusTagged5340.slice(0, 5).join(', ') || 'none'})`);
     const fromBriefDesc5324 = tools.find((t) => t.name === 'theme_from_brief')?.description ?? '';
     ok(fromBriefDesc5324.length > 0 && !/plus prose/i.test(fromBriefDesc5324),
       `#5324 theme_from_brief's description does not claim to read prose (the engine reads the frontmatter only; got: ${JSON.stringify(fromBriefDesc5324.slice(0, 90))})`);

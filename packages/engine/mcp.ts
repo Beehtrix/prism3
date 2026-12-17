@@ -172,11 +172,6 @@ export const manifestRootKeys = (manifest: unknown): Set<string> => {
  *  in the DEFAULT set (see `DEFAULT_THEME_SECTIONS`); it is listed here so a caller can drop it. */
 export const THEME_SECTIONS = ['tokens', 'aiMetadata', 'notes'] as const;
 
-/** A status tag a schema description opens with ("OPTIONAL.", "OPTIONAL, OPT-IN (off by default).",
- *  "OPTIONAL (Phase A1)."). It says whether a field may be left out, not what the field is, so a summary
- *  never stops at one. */
-const STATUS_TAG = /^(OPTIONAL|OPT-IN)\b[^.]*\.$/;
-
 /** Where each sentence of a description ends: a `.` followed by whitespace and a character that is not
  *  lowercase, or by the end of the string. `e.g.` and `i.e.` are not ends ("(e.g. 'aurora')"), and a
  *  decimal point never is (it is not followed by whitespace). A `?` is not an end either: the schema uses
@@ -191,16 +186,13 @@ const sentenceEnds = (d: string): number[] => {
   return ends;
 };
 
-/** The inline summary of one schema description: its first sentence, plus any status tag in front of
- *  it. Always a PREFIX of the full text. Compaction truncates and never rewrites, so the summary and the
- *  full description cannot disagree, and no prose is authored twice. */
+/** The inline summary of one schema description: its first sentence. Always a PREFIX of the full text.
+ *  Compaction truncates and never rewrites, so the summary and the full description cannot disagree, and
+ *  no prose is authored twice. No description opens with a status tag (`OPTIONAL`, `OPT-IN`) since #5340:
+ *  `required` says which keys may be left out, so a summary has no tag to carry past. */
 export const summarizeDescription = (d: string): string => {
-  let start = 0;
-  for (const end of sentenceEnds(d)) {
-    if (!STATUS_TAG.test(d.slice(start, end).trim())) return d.slice(0, end);
-    start = end;
-  }
-  return d;
+  const end = sentenceEnds(d)[0];
+  return end === undefined ? d : d.slice(0, end);
 };
 
 /** The brand schema as `tools/list` inlines it, compacted in two steps. Every keyword but `description`
