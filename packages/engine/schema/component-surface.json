@@ -752,17 +752,15 @@
       ]
     },
     "dialog": {
-      "members": 16,
-      "sha256": "a0a25d7d422f7be5d7e68a2ce32f01eebbbbc33d3b539bd3bbebea5bc4585a0a",
+      "members": 64,
+      "sha256": "f5a7c25b30d6156fc917fc830f6028c84118a68fb4adce095f190871a9835acf",
       "properties": [
         "body:SLOT",
         "close:BOOLEAN",
         "description text:TEXT",
-        "description:BOOLEAN",
         "dividers:BOOLEAN",
         "header:BOOLEAN",
-        "show title:BOOLEAN",
-        "title:TEXT"
+        "title text:TEXT"
       ]
     },
     "password-field": {

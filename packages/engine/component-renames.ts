@@ -160,6 +160,13 @@ export const COMPONENT_RENAMES: readonly ComponentRename[] = [
   // variant axis. Its members gain `footer=none`, the first value, as any added axis does.
   { def: 'textarea', kind: 'property', property: 'message', issue: 5424 },
   { def: 'textarea', kind: 'property', property: 'character count', issue: 5424 },
+  // #5475 (owner decision Q5475.2 A, 2026-12-16): Dialog's `show title` and `description` switches are replaced by its
+  // `title` variant axis. Its members gain `title=title`, the first value, as any added axis does. The title's text
+  // property is renamed `title text` in place, so a placed dialog keeps the title typed into it and the panel holds one
+  // property named `title`.
+  { def: 'dialog', kind: 'property', property: 'show title', issue: 5475 },
+  { def: 'dialog', kind: 'property', property: 'description', issue: 5475 },
+  { def: 'dialog', kind: 'property-rename', from: 'title', to: 'title text', issue: 5475 },
   // #2343 PR 3 — the provider logos' kinds renamed, `card/` → `payment/` (Q780 A) and `wallet/` → `logo/` (Q783 A), as the
   // owner's artwork replaced the placeholders. Each mark is a single component, `provider-logo/<kind>/<name>`, so an update
   // renames the component in place and every instance keeps it. A wallet lockup was the logo in one ink; its black

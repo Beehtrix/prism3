@@ -2785,7 +2785,7 @@
         "kind": "component set",
         "page": "↳ Dialog",
         "section": "Components",
-        "members": 16,
+        "members": 64,
         "variantProperties": [
           {
             "name": "placement",
@@ -2804,11 +2804,20 @@
               "fill",
               "none"
             ]
+          },
+          {
+            "name": "title",
+            "values": [
+              "title",
+              "both",
+              "description",
+              "none"
+            ]
           }
         ],
         "properties": [
           {
-            "name": "title",
+            "name": "title text",
             "type": "TEXT"
           },
           {
@@ -2817,14 +2826,6 @@
           },
           {
             "name": "header",
-            "type": "BOOLEAN"
-          },
-          {
-            "name": "show title",
-            "type": "BOOLEAN"
-          },
-          {
-            "name": "description",
             "type": "BOOLEAN"
           },
           {
