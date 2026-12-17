@@ -49,6 +49,8 @@
  *   · size/one member (#3418): a set member that will not fit in a chunk alone is a thrown error naming it
  *   · size/pages (#3414): no chunk script carries the file taxonomy, so a new component page costs a chunk nothing;
  *     each set is placed once, by its own script, before its first chunk
+ *   · font preload/<custom mode's own family|brand twins> (#5378): a paste over bound styles loads the faces Apply Theme
+ *     preloads beside the text plan's, so the host refuses no family write
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { figmaAnatomySet, componentDefs } from '@prism3/engine/components';
@@ -979,10 +981,11 @@ await section('font preload', async () => {
   const bad = [...r0, ...r1].filter((r) => !r.ok).map((r) => `${r.kind}: ${J(r.refused?.slice(0, 2) ?? r.threw ?? r.misses?.slice(0, 2))}`);
   ok(cuts.length > 0, `font preload: premise — the display family's styles set ${J(cuts)}, so Brand B's Urbanist re-resolves bound styles`);
   ok(r0.length > 0 && r1.length > 0 && bad.length === 0,
-    `font preload/custom mode's own family: the old layout's paste over bound styles loads Brand B's own family first, and Figma refuses no write (${bad.length} step(s) not ok: ${J(bad.slice(0, 2))})`);
+    `font preload/custom mode's own family (#5378): the old layout's paste over bound styles loads Brand B's own family first, and Figma refuses no write (${bad.length} step(s) not ok: ${J(bad.slice(0, 2))})`);
 
   // The brand layer (Q-BL5 A): Brand B a brand of its own, its display and title on Urbanist in both of its modes, so the
-  // brand twins' step writes Urbanist into the `brand` family twin the bound styles resolve through.
+  // brand twins' step writes Urbanist into the `brand` family twin the bound styles resolve through (the shim follows the
+  // alias, `file-shim.ts`). Mutation: `faces` dropped from the brand twins' data → `font preload/brand twins`.
   const two = structuredClone((exampleBrands as Record<string, BrandInput>).prism3) as BrandInput & Record<string, any>;
   for (const m of ['brand-b-light', 'brand-b-dark']) two.modeLevers = { ...two.modeLevers, [m]: { ...two.modeLevers?.[m], families: { display: 'Urbanist', title: 'Urbanist' } } };
   const g = fresh();
@@ -991,7 +994,7 @@ await section('font preload', async () => {
   const s1 = await runAll(writes(two), g);
   const badB = [...s0, ...s1].filter((r) => !r.ok).map((r) => `${r.kind}: ${J(r.refused?.slice(0, 2) ?? r.threw ?? r.misses?.slice(0, 2))}`);
   ok(s0.length > 0 && s1.length > 0 && badB.length === 0,
-    `font preload/brand twins: a second brand's own family pasted over bound styles is loaded by the brand twins' step, and Figma refuses no write (${badB.length} step(s) not ok: ${J(badB.slice(0, 2))})`);
+    `font preload/brand twins (#5378): a second brand's own family pasted over bound styles is loaded by the brand twins' step, and Figma refuses no write (${badB.length} step(s) not ok: ${J(badB.slice(0, 2))})`);
 });
 
 console.log(`${failed ? `\n${failed} FAILED` : '\nmcp-paste: all assertions pass'} — ${executed} assertions executed`);
