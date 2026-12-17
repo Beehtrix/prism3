@@ -97,7 +97,13 @@ export const HOVER_COPY = {
     'overlay-neutral': 'Neutral wash. Change it, and its opacity, in Interactive settings.',
     'solid-tint': 'Tinted wash. Change it, and its opacity, in Interactive settings.',
   },
-  none: 'Outline and text buttons keep the same fill on hover. Change it in Interactive settings.',
+  /** Under No hover fill. It names text buttons only when they take the outline wash, Text button hover set to Fill
+   *  (`buttonTextHover`, #5480): under Text & icon only, the default, a text button never fills on hover. The `text`
+   *  line is DRAFT (#5480), for the owner. */
+  none: {
+    fill: 'Outline and text buttons keep the same fill on hover. Change it in Interactive settings.',
+    text: 'Outline buttons keep the same fill on hover. Change it in Interactive settings.',
+  },
   locked: 'Follows Hover until Hover is picked',
 } as const;
 /** The button sets lever's info text (owner-approved, 2026-10-02). Since #3335 (Q3335.2 A) a visible line above Add
@@ -242,7 +248,7 @@ export const mountInteractiveLevers = (host: HTMLElement, cleanups: (() => void)
     const items: Item[] = [];
     const list = h('div', 'p3-fillrows');
     if (method === 'none') {
-      list.append(hook(subLine(HOVER_COPY.none), 'outline-hover-none'));
+      list.append(hook(subLine(HOVER_COPY.none[brandState.buttonTextHover === 'fill' ? 'fill' : 'text']), 'outline-hover-none'));
       return { el: stateGroup(HOVER_FILL_GROUP, list), items };
     }
     const g = hook(h('div', 'p3-irow-group'), 'int-row-group');

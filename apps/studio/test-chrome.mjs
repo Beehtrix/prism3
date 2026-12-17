@@ -7516,6 +7516,10 @@ const DEFAULT_WASH = false;
  *  read off the brand. It draws each column's `subtle-fill` hover and pressed rows and the Wash opacity lever, and the
  *  text buttons hover and press on it; it has no overlay rows. */
 const DEFAULT_SUBTLE_FILL = true;
+/** Whether the default theme's text button takes the outline wash at hover and pressed: false, since its Text button
+ *  hover is Text & icon only (`buttonTextHover: text`, the engine's default, #2324; #5480 made the preview follow it).
+ *  Typed from that default, never read off the brand; section 5480 holds both values against the persisted setting. */
+const DEFAULT_TEXT_WASH = false;
 /** The columns the default theme ships, in the owner's order (Q33): Primary, Neutral, Destructive. */
 const INTERACTIVE_COLUMNS = [['primary', 'Primary'], ['neutral', 'Neutral'], ['destructive', 'Destructive']];
 /** Every row a column draws under the default theme's outline hover (overlay-neutral: the overlay wash, no
@@ -7727,14 +7731,15 @@ for (const host of ['web', 'figma']) {
         // painting the wrong ink hides behind a sibling that paints it right, and a wash is held only for roles on the two
         // lists. So each state of each new row is held on its own: the roles it binds are literal keys, typed out here and
         // not read from `outlineStateRoles` (the band's text and border twins; under the default theme's overlay-neutral
-        // method, the band's overlay twin at hover and pressed and no wash at rest), and its computed ink, edge and fill are
+        // method, the band's overlay twin at hover and pressed and no wash at rest; on Inverse text, no wash at all under the
+        // default Text button hover, #5480), and its computed ink, edge and fill are
         // the emission's hex for those keys. The page's wash on the band (#1629) or the page's ink in a band row fails here.
         for (const row of ['Inverse outline', 'Inverse text']) {
           for (const s of ['rest', 'hover', 'pressed']) {
             const x = specs.find((y) => y.row === row && y.st === s);
             const b = Object.fromEntries(x?.binds ?? []);
             const want = { ink: `inverse.interactive.${col}.text.${s}`, edge: row === 'Inverse outline' ? `inverse.interactive.${col}.border.${s}` : undefined,
-              fill: s === 'rest' || !(DEFAULT_WASH || DEFAULT_SUBTLE_FILL) ? undefined : `inverse.interactive.${col}.${DEFAULT_SUBTLE_FILL ? 'subtle-fill' : 'overlay'}.${s}` };
+              fill: s === 'rest' || !(DEFAULT_WASH || DEFAULT_SUBTLE_FILL) || (row === 'Inverse text' && !DEFAULT_TEXT_WASH) ? undefined : `inverse.interactive.${col}.${DEFAULT_SUBTLE_FILL ? 'subtle-fill' : 'overlay'}.${s}` };
             const exp = (k) => (want[k] ? sixHex(EMIT(mode, want[k])?.hex ?? null) : null);
             const got = { ink: sixHex(cssHex(x?.ink)), edge: sixHex(cssHex(x?.edge)), fill: sixHex(cssHex(x?.fill)) };
             const clear = (h) => h === null || /^#[0-9a-f]{6}00$/.test(h);
@@ -7757,7 +7762,8 @@ for (const host of ['web', 'figma']) {
 }
 }
 // The Text row (Q32), on Interactive and on Brand's Style guide, against the emission: per column and state the
-// ink is `interactive.‹c›.text.‹s›`, there is no edge, and the ground is the outline hover wash (none at rest).
+// ink is `interactive.‹c›.text.‹s›`, there is no edge, and the ground is the page: the default theme's text button takes
+// no wash (`DEFAULT_TEXT_WASH`, #5480), and none at rest under either setting.
 // Then every ratio badge on the page against the engine's own measured contrast.
 const readTextRows = (page, hostHook) => page.evaluate((hk) => [...document.querySelectorAll(`[data-p3="${hk}"] [data-p3="style-guide-palette"]`)].map((b) => {
   const row = b.querySelector('[data-p3="style-guide-text"]');
@@ -7785,7 +7791,7 @@ for (const host of ['web', 'figma']) {
             ok(parseFloat(b.bw) === 0 || (edge?.length === 9 && edge.endsWith('00')), `text button ${label} ${col}/${st} (${host}, ${mode}): draws no edge${parseFloat(b.bw) === 0 || edge?.endsWith('00') ? '' : ` — text button ${col}/${st} draws an edge (${b.bw} ${edge})`}`);
             // The wash is the overlay, or under the default theme's solid-tint (#5185 slice E) the `subtle-fill`.
             const washRole = DEFAULT_SUBTLE_FILL ? 'subtle-fill' : 'overlay';
-            const wash = st === 'rest' ? null : EMIT(mode, `interactive.${col}.${washRole}.${st}`)?.hex;
+            const wash = st === 'rest' || !DEFAULT_TEXT_WASH ? null : EMIT(mode, `interactive.${col}.${washRole}.${st}`)?.hex;
             const got = cssHex(b.bg);
             const drawn = got ? overHex(got.length === 7 ? `${got}ff` : got, page0) : null;
             const want = wash ? overHex(wash, page0) : page0;
@@ -31931,6 +31937,58 @@ for (const theme of ['light', 'dark']) {
   } finally { await ctx.close(); }
 }
 } // 3757
+// =============================================================================================
+// #5480 — THE PREVIEW'S TEXT ROWS FOLLOW THE BRAND'S TEXT BUTTON HOVER (owner, 2026-12-16)
+// =============================================================================================
+// `buttonTextHover` (Components › Button › Text hover, #2324): under `text`, the default, a text button's hover and
+// pressed change only its ink, and the engine keys its text appearance no wash; under `fill` it takes the outline
+// appearance's wash, never a fill at rest. The setting is read from what the Studio persisted, and the wash a Text row
+// must carry is the Outline row's own for that state, so neither expectation is read from the Text row.
+if (runs('5480')) {
+console.log(`\n#5480 — the preview's Text rows follow the brand's Text button hover\n${'='.repeat(78)}`);
+const READ_TEXT_ROWS = () => [...document.querySelectorAll('.sg-pblock')].flatMap((b) => {
+  const binds = (sel) => [...b.querySelectorAll(`[data-p3="${sel}"] [data-p3="style-guide-button"]`)].map((n) => ({
+    fill: /(?:^| )fill=(\S+)/.exec(n.dataset.sgBinds ?? '')?.[1] ?? null, bg: getComputedStyle(n).backgroundColor }));
+  return [['style-guide-text', 'style-guide-outline'], ['style-guide-inverse-text', 'style-guide-inverse-outline']]
+    .map(([t, o]) => ({ row: t, text: binds(t), outline: binds(o) })).filter((r) => r.text.length === 3 && r.outline.length === 3);
+});
+const STATES_5480 = ['rest', 'hover', 'pressed'];
+const judge = (rows, setting) => rows.flatMap((r) => r.text.map((t, i) => {
+  const st = STATES_5480[i];
+  const want = setting === 'fill' && st !== 'rest' ? r.outline[i].fill : null;
+  const clear = /rgba\(0, 0, 0, 0\)|transparent/.test(t.bg);
+  return t.fill === want && (want !== null || clear) ? null : `${r.row} ${st}: fill ${t.fill ?? 'none'} (${t.bg}), want ${want ?? 'none'}`;
+}).filter(Boolean));
+{
+  const where = 'web light 1600 / #5480';
+  const { ctx, page, errors } = await open({ host: 'web', theme: 'light', w: 1600, h: 900 });
+  let step = 'Interactive at boot';
+  try {
+    await goPlace(page, 'color-interactive');
+    const boot = (await persisted(page))?.buttonTextHover ?? 'text';
+    ok(boot === 'text', `${where}: the brand boots on Text & icon only, the case under test (${boot})`);
+    const r0 = await page.evaluate(READ_TEXT_ROWS);
+    const w0 = judge(r0, boot);
+    ok(r0.length >= 6 && w0.length === 0, `${where}: #5480 under Text button hover "${boot}", the preview's Text rows draw no fill at rest, hover or pressed (${w0.join('; ') || `${r0.length} rows`})`);
+    step = 'Text hover: Fill';
+    await goPlace(page, 'components');
+    await openButtonOptions(page);
+    await hooks.click(page.locator('[data-p3="button-text-hover-choice-fill"]'));
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('prism3:brandInput') ?? '{}')?.input?.buttonTextHover === 'fill', null, { timeout: 5000 }).catch(() => {});
+    const set = (await persisted(page))?.buttonTextHover;
+    ok(set === 'fill', `${where}: the Fill chip writes buttonTextHover: fill (${set})`);
+    step = 'Interactive under Fill';
+    await goPlace(page, 'color-interactive');
+    const r1 = await page.evaluate(READ_TEXT_ROWS);
+    const w1 = judge(r1, 'fill');
+    ok(r1.length >= 6 && w1.length === 0 && r1.some((r) => r.text.some((t) => t.fill)),
+      `${where}: #5480 under Text button hover "fill", the preview's Text rows take the Outline row's wash at hover and pressed, and no fill at rest (${w1.join('; ') || `${r1.length} rows`})`);
+    ok(errors.length === 0, `${where}: 0 console errors${errors.length ? ` — ${errors.slice(0, 2).join(' | ')}` : ''}`);
+  } catch (e) {
+    ok(false, `${where}: the case stopped at "${step}" — ${stopped(e)}`);
+  } finally { await ctx.close(); }
+}
+} // 5480
 
 // ── the end of the run (#2898) ───────────────────────────────────────────────────────────────────
 // The checks below read the WHOLE sweep (the check boxes measured, every hook rendered, the exemptions and the lowest
